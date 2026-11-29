@@ -431,7 +431,7 @@ footer a{color:white;text-decoration:none}
   <button class="tab active" data-page="home"><span class="emoji">🏠</span><strong>Home</strong><small>Welcome to our school</small></button>
   <button class="tab" data-page="about"><span class="emoji">🏫</span><strong>About Us</strong><small>Manager & Principal Message</small></button>
   <button class="tab" data-page="about-goal"><span class="emoji">🎯</span><strong>Our Goal</strong><small>Vidya Bharati & School Goal</small></button>
-  <button class="tab" data-page="message"><span class="emoji">💬</span><strong>Message</strong><small> Manager & Principal</small></button>
+  <button class="tab" data-page="about message"><span class="emoji">💬</span><strong>about Message</strong><small> Manager & Principal</small></button>
   <button class="tab" data-page="achievements"><span class="emoji">🏆</span><strong>Our Achievements</strong><small>School highlights</small></button>
   <button class="tab" data-page="Faculties"><span class="emoji">👩‍🏫</span><strong>Our Faculties</strong><small>Teaching & Support Staff</small></button>
   <button class="tab" data-page="gallery"><span class="emoji">📸</span><strong>Gallery</strong><small>Photos & activities</small></button>
@@ -1289,7 +1289,7 @@ function getPageContent(page) {
     const message = holder.querySelector("#about-message");
 
     if (page === "about-goal") return goal ? goal.outerHTML : "<section class=\"panel\"><h2>Our Goal</h2><p>Goal information is not available.</p></section>";
-    if (page === "about-message") return message ? message.outerHTML : "<section class=\"panel\"><h2>Our Message</h2><p>Message information is not available.</p></section>";
+    if (page === "about-message") return message ? message.outerHTML : "<section class=\"panel\"><h2></h2><p>Message information is not available.</p></section>";
 
     // About Us shows only its own introduction and former-principals section.
     goal?.remove();
