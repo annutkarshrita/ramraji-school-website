@@ -429,6 +429,679 @@ footer a{color:white;text-decoration:none}
 <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="tabs"><span class="hamburger" aria-hidden="true">☰</span><span>Menu</span></button>
 <nav class="tabs" id="tabs">
   <button class="tab active" data-page="home"><span class="emoji">🏠</span><strong>Home</strong><small>Welcome to our school</small></button>
+  <button class="tab" data-page=""><span class="emoji">🏫</span><strong> Us</strong><small> Establishment, Recognition & more </small></button>
+  <button class="tab" data-page="-goal"><span class="emoji">🎯</span><strong>Our Goal</strong><small>Vidya Bharati & School Goal</small></button>
+  <button class="tab" data-page="-message"><span class="emoji">💬</span><strong>Message</strong><small> Manager & Principal</small></button>
+  <button class="tab" data-page="achievements"><span class="emoji">🏆</span><strong>Our Achievements</strong><small>School highlights</small></button>
+  <button class="tab" data-page="Faculties"><span class="emoji">👩‍🏫</span><strong>Our Faculties</strong><small>Teaching & Support Staff</small></button>
+  <button class="tab" data-page="gallery"><span class="emoji">📸</span><strong>Gallery</strong><small>Photos & activities</small></button>
+  <button class="tab" data-page="results"><span class="emoji">📊</span><strong>Results</strong><small>Examination results</small></button>
+  <button class="tab" data-page="admissions"><span class="emoji">📝</span><strong>Admissions</strong><small>Admission & Fee information</small></button>
+  <button class="tab" data-page="notices"><span class="emoji">📢</span><strong>Notices</strong><small>Latest updates</small></button>
+  <button class="tab" data-page="contact"><span class="emoji">📞</span><strong>Contact Us</strong><small>Get in touch</small></button>
+  <button class="tab" data-page="alumni"><span class="emoji">🎓</span><strong>Alumni</strong><small>Former students</small></button>
+</nav>
+</div>
+
+<main id="content"></main>
+
+<footer aria-label="Website developer contact">
+  <span><b>Developer:</b> <a href="https://shantiraman.co.in" target="_blank" rel="noopener noreferrer">shantiraman.co.in</a></span>
+  <span><b>Email:</b> <a href="mailto:shanteeraman@gmail.com">shanteeraman@gmail.com</a></span>
+  <span><b>Mobile:</b> <a href="tel:+919415469746">+91 9415469746</a></span>
+</footer>
+
+<script>
+const loginToggle = document.getElementById("loginToggle");
+const loginOptions = document.getElementById("loginOptions");
+
+loginToggle.addEventListener("click", () => {
+  const isOpen = loginOptions.classList.toggle("open");
+  loginToggle.setAttribute("aria-expanded", String(isOpen));
+});
+
+document.addEventListener("click", event => {
+  if (!document.getElementById("loginMenu").contains(event.target)) {
+    loginOptions.classList.remove("open");
+    loginToggle.setAttribute("aria-expanded", "false");
+  }
+});
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    loginOptions.classList.remove("open");
+    loginToggle.setAttribute("aria-expanded", "false");
+    loginToggle.focus();
+  }
+});
+
+const photo = name => "assets/photos/" + name;
+// Website topper data comes from the Shantiraman MobileERP server.
+const WEBSITE_TOPPER_API = "https://student.shantiraman.co.in/api/website-toppers";
+let sessionFlashTimer = null;
+let topperFetchSequence = 0;
+
+function topperEscape(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[ch]));
+}
+
+function topperPhotoUrl(value) {
+  try {
+    const url = new URL(String(value || ""));
+    return url.protocol === "https:" ? topperEscape(url.href) : "";
+  } catch (_) {
+    return "";
+  }
+}
+
+function renderWebsiteTopperCard(record, rank, examType) {
+  const names = ["1st Position", "2nd Position", "3rd Position"];
+  const photoUrl = topperPhotoUrl(record && record.photo_url);
+  const studentName = record && record.student_name ? topperEscape(record.student_name) : "Student name will be added";
+  const percentage = record && record.percentage ? topperEscape(record.percentage) : "";
+  const photoMarkup = photoUrl
+    ? `<img src="${photoUrl}" alt="${studentName}" loading="lazy" onerror="this.remove();this.parentElement.textContent='Photo not available';">`
+    : "Photo will be added";
+  return `<article class="session-topper-card ${examType}">
+    <div class="session-topper-photo">${photoMarkup}</div>
+    <strong>${names[rank-1]}</strong>
+    <span>${studentName}</span>
+    ${percentage ? `<b>${percentage}</b>` : `<small>Percentage pending</small>`}
+  </article>`;
+}
+
+function renderWebsiteExamGroup(sessionData, examType) {
+  const isHigh = examType === "highschool";
+  const heading = isHigh ? "High School Toppers" : "Intermediate Toppers";
+  const examData = (sessionData && sessionData[examType]) || {};
+  const topperRecords = Array.isArray(examData.toppers) ? examData.toppers : [];
+  const byPosition = new Map(topperRecords.map(item => [Number(item.position), item]));
+  const cards = [1,2,3].map(rank => renderWebsiteTopperCard(byPosition.get(rank) || {}, rank, examType)).join("");
+  return `<section class="session-topper-group ${isHigh ? "hs" : "inter"}">
+    <h3>${heading}</h3>
+    <div class="session-topper-grid">${cards}</div>
+  </section>`;
+}
+
+function renderWebsiteSession(sessionData, index) {
+  const year = String(sessionData.session_year || "");
+  const yearLabel = topperEscape(year.replace("-", "–"));
+  const hs = sessionData.highschool || {};
+  const inter = sessionData.inter || {};
+  const hsTopper = Array.isArray(hs.toppers) ? hs.toppers.find(x => Number(x.position) === 1) : null;
+  const interTopper = Array.isArray(inter.toppers) ? inter.toppers.find(x => Number(x.position) === 1) : null;
+
+  const summaryCard = (label, item, topper, examClass) => {
+    const pass = item.pass_percentage ? topperEscape(item.pass_percentage) : "—";
+    const topName = topper && topper.student_name ? topperEscape(topper.student_name) : "";
+    const topPct = topper && topper.percentage ? topperEscape(topper.percentage) : "";
+    const topLine = topName ? `Topper: ${topName} ${topPct}` : "Topper details will be added";
+    const meritLine = item.merit_list
+      ? `<small class="session-merit">Merit List: ${topperEscape(item.merit_list)}</small>`
+      : "";
+    return `<article class="session-result-card ${examClass}">
+      <strong>${label}</strong>
+      <span class="session-result-percent">${pass}</span>
+      <small>Pass Percentage</small>
+      <p>${topLine}</p>
+      ${meritLine}
+    </article>`;
+  };
+
+  return `<div class="session-result-slide${index === 0 ? " active" : ""}" data-session-year="${topperEscape(year)}">
+    <h2 class="session-year-heading">Session ${yearLabel}</h2>
+    <div class="session-result-summary">
+      ${summaryCard("High School", hs, hsTopper, "hs")}
+      ${summaryCard("Intermediate", inter, interTopper, "inter")}
+    </div>
+    ${renderWebsiteExamGroup(sessionData, "highschool")}
+    ${renderWebsiteExamGroup(sessionData, "inter")}
+  </div>`;
+}
+
+async function loadWebsiteToppers() {
+  const container = document.getElementById("sessionResultsSlider");
+  if (!container) return;
+  const myRequest = ++topperFetchSequence;
+  if (sessionFlashTimer) clearInterval(sessionFlashTimer);
+
+  try {
+    const response = await fetch(WEBSITE_TOPPER_API, { method:"GET", cache:"no-store" });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.message || "The server did not return the requested information.");
+    if (myRequest !== topperFetchSequence) return;
+
+    const allYears = Array.isArray(payload.years) ? payload.years : [];
+    const yearsWithData = allYears.filter(item => {
+      const hs = item.highschool || {};
+      const inter = item.inter || {};
+      return hs.appeared != null || inter.appeared != null
+        || (Array.isArray(hs.toppers) && hs.toppers.length)
+        || (Array.isArray(inter.toppers) && inter.toppers.length);
+    }).sort((a, b) => String(a.session_year).localeCompare(String(b.session_year)));
+
+    // Home page keeps the four most recent populated sessions; the Results
+    // page below contains the full historical record.
+    const years = yearsWithData.slice(-4);
+    if (!years.length) {
+      container.innerHTML = '<p class="session-loading">No examination results have been added yet.</p>';
+      return;
+    }
+
+    container.innerHTML = years.map((item, index) => renderWebsiteSession(item, index)).join("");
+    const slides = Array.from(container.querySelectorAll(".session-result-slide"));
+    let current = 0;
+    if (slides.length > 1) {
+      sessionFlashTimer = setInterval(() => {
+        if (!document.getElementById("sessionResultsSlider")) {
+          clearInterval(sessionFlashTimer);
+          return;
+        }
+        slides[current].classList.remove("active");
+        current = (current + 1) % slides.length;
+        slides[current].classList.add("active");
+      }, 5000);
+    }
+  } catch (error) {
+    if (myRequest !== topperFetchSequence) return;
+    container.innerHTML = `<p class="session-loading">Could not retrieve examination results from the server. ${topperEscape(error.message)}</p>`;
+  }
+}
+
+
+// Try common file-name variants for the top school photograph.
+(function loadTopSchoolPhoto(){
+  const img = document.querySelector(".school-photo-frame img.school-photo");
+  if (!img) return;
+  const candidates = [
+    "assets/photos/School-Photo-1.jpg",
+    "assets/photos/School-Photo.jpg",
+    "assets/photos/School Photo.jpg",
+    "assets/photos/school-photo.jpg",
+    "assets/photos/school photo.jpg",
+    "assets/photos/School-Photo-1.jpeg",
+    "assets/photos/School-Photo.jpeg",
+    "assets/photos/School Photo.jpeg",
+    "assets/photos/school-photo.jpeg",
+    "assets/photos/School-Photo-1.png",
+    "assets/photos/School-Photo.png",
+    "assets/photos/School Photo.png",
+    "assets/photos/school-photo.png"
+  ];
+  let index = 0;
+  img.onerror = () => {
+    index += 1;
+    if (index < candidates.length) {
+      img.src = candidates[index];
+    } else {
+      img.alt = "School photo file not found. Check the file name in assets/photos.";
+      img.removeAttribute("src");
+    }
+  };
+  if (img.complete && img.naturalWidth === 0) {
+    img.onerror();
+  } else {
+    img.src = candidates[0];
+  }
+})();
+
+const pages = {
+home: `
+<section class="home-results-photo-layout" aria-label="Server-based session-wise results and school photographs">
+  <article class="home-results-panel">
+    <div class="session-results-slider" id="sessionResultsSlider">
+      <div class="session-loading">Loading examination results and topper list from the server…</div>
+    </div>
+    <div class="session-slider-indicator">Session results and topper lists will rotate automatically from the server.</div>
+  </article>
+  <article class="home-photo-panel">
+    <h3 style="text-align:center;">School Photo Flash</h3>
+    <div class="home-flash" aria-label="Rotating school photographs">
+      <img class="active" data-caption="Opening New Office" src="${photo("Opning New Office.jpg")}" alt="Opening New Office">
+      <img data-caption="Parents Teacher Meeting" src="${photo("Parents Teacher Meeting.jpg")}" alt="Parents Teacher Meeting">
+      <img data-caption="Our Students, Our Pride" src="${photo("Our Pride.jpg")}" alt="Our students">
+      <img data-caption="Maa ki Jhanki On this Navratri" src="${photo("Maa ki Jhanki On thik Navratri.jpg")}" alt="Maa ki Jhanki">
+      <img data-caption="We were honoured by the presence of Regional Girls’ Education Head, Mrs. Nidhi Dwivedi" src="${photo("Nidhi_dwivedi.jpg")}" alt="School guest">
+      <img data-caption="Our Chemistry Lab" src="${photo("Our Chemistry Lab.jpg")}" alt="Our Chemistry Lab">
+      <img data-caption="Our Assembly Hall" src="${photo("Our Assembly Hall.jpg")}" alt="Our Assembly Hall">
+      <div class="home-flash-caption">School Campus</div>
+    </div>
+  </article>
+</section>
+`,
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ramraji Saraswati Balika Vidya Mandir Inter College</title>
+<style>
+*{box-sizing:border-box}
+html{width:100%;min-width:0;scroll-behavior:smooth}
+body{margin:0;width:100%;min-width:0;overflow-x:hidden;font-family:Arial,sans-serif;color:#10345d;background:#fffaf4}
+img{max-width:100%}
+.topbar{background:#0b3975;color:white;padding:10px 4%;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 18px;font-size:14px}
+.topbar a{color:white;white-space:nowrap}
+.login-menu{position:relative;display:inline-flex;align-items:center;z-index:20}
+.login-toggle{border:1px solid #ffffffb3;border-radius:7px;background:#ff6900;color:white;padding:8px 18px;font-size:14px;font-weight:bold;white-space:nowrap;cursor:pointer}
+.login-toggle:hover,.login-toggle:focus-visible{background:#d95000;outline:2px solid white;outline-offset:2px}
+.login-options{position:absolute;top:calc(100% + 8px);right:0;min-width:170px;display:none;flex-direction:column;gap:5px;padding:7px;background:#fff;border:1px solid #dce5ef;border-radius:9px;box-shadow:0 8px 22px #0003}
+.login-options.open{display:flex}
+.login-options a{display:block;padding:10px 12px;border-radius:6px;color:#0b3975;text-decoration:none;font-weight:bold}
+.login-options a:hover,.login-options a:focus-visible{background:#eef5ff;outline:none}
+.school-header{background:linear-gradient(110deg,#fffaf0,#fff0dc);padding:24px 3%;display:grid;grid-template-columns:120px minmax(0,1fr) 230px 160px;align-items:center;gap:18px;text-align:center}
+.school-logo{display:block;width:125px;height:125px;max-width:100%;object-fit:contain;border:3px solid #efa21a;border-radius:50%;padding:7px;background:white;margin:auto}
+.school-name{font-size:clamp(23px,2.7vw,42px);line-height:1.18;color:#c51e1e;margin:0 0 8px;overflow-wrap:anywhere}
+.school-address{font-size:clamp(17px,1.9vw,29px);line-height:1.25;margin:0;color:#073b78}
+.school-header p{line-height:1.5;margin:12px 0 0}
+/* School photo frame with the school name placed directly over the photograph */
+.school-photo-frame{display:block;width:min(1600px,100%);max-width:100%;height:245px;margin:0 auto 10px;position:relative;overflow:hidden;border:2px solid #efa21a;border-radius:10px;background:#f4eadc;box-shadow:0 3px 10px #00000018;text-decoration:none}
+.school-photo-frame img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center;opacity:1;transition:opacity .3s ease}
+.school-photo-frame img.active{opacity:1}
+.school-photo-frame .school-photo-title{position:absolute;z-index:3;top:0;left:0;right:0;margin:0;padding:13px 12px;color:#fff;text-align:center;font-size:clamp(18px,2.2vw,30px);line-height:1.2;text-shadow:0 2px 5px #000,1px 1px 2px #000,-1px -1px 2px #000;background:transparent;overflow-wrap:anywhere;pointer-events:none}
+.school-photo-frame:focus-visible{outline:3px solid #0b3975;outline-offset:3px}
+@media(max-width:800px){.school-photo-frame{width:100%;height:280px}.school-photo-frame .school-photo-title{font-size:clamp(18px,4vw,27px);padding:12px 10px}}
+@media(max-width:520px){.school-photo-frame{width:100%;height:220px;margin-top:0}.school-photo-frame .school-photo-title{font-size:clamp(17px,5vw,23px);padding:10px 8px}}
+.founder-box{width:100%;min-width:0;text-align:center}.founder-photo{display:block;width:100%;height:245px;object-fit:cover;object-position:center top;border:2px solid #efa21a;border-radius:10px;background:#fff;margin:0 auto 7px}.founder-name{margin:0;color:#0b3975;font-weight:bold;line-height:1.3}.motto{color:#a52b0c;font-weight:bold;line-height:1.7;overflow-wrap:anywhere}
+.nav-wrap{position:relative;background:#fff8ef}.menu-toggle{display:none}.tabs{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;padding:8px 6px;background:#fff8ef}
+.tab{min-width:0;min-height:64px;border:1px solid #f0e1d2;border-radius:8px;background:white;padding:5px 2px;text-align:center;cursor:pointer;color:#092f61;box-shadow:0 3px 8px #00000008;font:inherit;overflow-wrap:anywhere}
+.tab .emoji{display:block;font-size:17px;margin-bottom:2px}
+.tab strong{display:block;margin-bottom:2px;font-size:10px;line-height:1.15}
+.tab small{display:block;color:#68758b;font-size:8px;line-height:1.1}
+.tab.active{border:2px solid #ff6500;background:#fff2e5;box-shadow:0 0 0 2px #ffb07855}
+main{padding:22px;min-height:320px;min-width:0}
+.panel{min-width:0;background:white;border:1px solid #f0e1d2;border-radius:14px;padding:22px;margin-bottom:18px;overflow-wrap:anywhere}
+.panel h2,.panel h3{margin-top:0;line-height:1.3}
+.panel p,.panel li{line-height:1.7}
+.page-heading-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.page-heading-row h3{margin:0}
+.page-action-btn{display:inline-flex;align-items:center;justify-content:center;background:#ff6900;color:#fff;text-decoration:none;border:0;border-radius:7px;padding:8px 13px;font-size:13px;font-weight:bold;white-space:nowrap;cursor:pointer}
+.page-action-btn:hover{background:#d95000}
+.page-action-btn:focus-visible{outline:3px solid #0b3975;outline-offset:2px}
+.home-feature-grid{display:grid;grid-template-columns:minmax(0,0.95fr) minmax(0,1.05fr);gap:16px;align-items:stretch;margin-bottom:18px}
+.home-feature-card{min-width:0;min-height:370px;background:#fff;border:1px solid #f0e1d2;border-radius:12px;padding:20px;box-shadow:0 3px 10px #00000008;overflow:hidden}
+.home-feature-card h3{margin:0 0 14px;color:#0b3975;font-size:clamp(17px,1.8vw,22px);line-height:1.3}
+.home-feature-card p{font-size:15px;line-height:1.8;margin:0 0 12px}
+.home-flash{position:relative;width:100%;height:600px;overflow:hidden;border:2px solid #efa21a;border-radius:9px;background:#f4eadc}
+.home-flash img{position:absolute;inset:0;display:none;width:100%;height:100%;max-width:100%;object-fit:cover}
+.home-flash img.active{display:block}
+.home-flash-caption{position:absolute;left:0;right:0;bottom:0;padding:10px 12px;color:#fff;background:linear-gradient(transparent,#000b);font-size:14px;font-weight:bold;line-height:1.3}
+.hero{position:relative;overflow:hidden;border-radius:14px;min-height:280px;height:clamp(300px,48vw,620px);background:#eee}
+.hero img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;display:none}
+.hero img.active{display:block}
+.hero-caption{position:absolute;bottom:0;left:0;right:0;padding:18px 20px;color:white;background:linear-gradient(transparent,#000b);font-size:clamp(18px,2vw,25px);font-weight:bold;line-height:1.35}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px}
+.gallery a{display:block;text-decoration:none;border-radius:12px;overflow:hidden}
+.gallery a:focus-visible{outline:3px solid #0b3975;outline-offset:3px}
+.gallery img{display:block;width:100%;height:220px;object-fit:cover;border-radius:12px;border:1px solid #eee}
+.social-buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.social-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 15px;border-radius:8px;color:#fff;text-decoration:none;font-weight:bold;transition:transform .2s,opacity .2s}
+.social-btn:hover{transform:translateY(-2px);opacity:.92}
+.social-btn:focus-visible{outline:3px solid #efa21a;outline-offset:3px}
+.social-btn.facebook{background:#1877F2}
+.social-btn.instagram{background:#C13584}
+.social-btn.youtube{background:#FF0000}
+.social-btn.whatsapp{background:#25D366}
+input,select,textarea{display:block;width:100%;max-width:100%;padding:12px;border:1px solid #ccd5df;border-radius:7px;margin:6px 0 14px;font:inherit;background:#fff}
+label{font-weight:bold;line-height:1.5}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+button.submit{background:#ff6900;color:white;border:0;border-radius:7px;padding:12px 24px;font-weight:bold;cursor:pointer;max-width:100%}
+
+
+footer{background:#092f61;color:white;padding:5px 10px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;line-height:1.25;font-size:10px;text-align:center;min-height:0}
+footer a{color:white;text-decoration:none}
+/* About Us leadership cards */
+.leaders-section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}
+.leader-card{min-width:0;background:white;border:1px solid #f0e1d2;border-radius:14px;padding:20px;text-align:center;overflow-wrap:anywhere}
+.leader-photo{display:block;width:135px;height:135px;max-width:100%;object-fit:cover;object-position:center top;border-radius:50%;border:3px solid #efa21a;margin:0 auto 14px;background:#fffaf4}
+
+
+/* Principal profile: centered and slightly larger than teacher photos */
+.principal-profile-card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px 12px 14px}
+.principal-profile-photo{display:block;width:190px;height:250px;max-width:90%;object-fit:cover;object-position:center top;border:3px solid #efa21a;border-radius:12px;background:#fff;margin:0 auto 12px;box-shadow:0 4px 14px #0b39751a}
+.principal-profile-card .faculty-name{margin-bottom:8px}
+@media(max-width:520px){.principal-profile-photo{width:175px;height:230px}}
+
+/* Faculty profile cards: photo first, then name, post and qualification */
+.faculty-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-top:18px}
+.faculty-card{min-width:0;overflow:hidden;background:#fff;border:1px solid #e5eaf1;border-radius:14px;text-align:center;box-shadow:0 4px 14px #0b397510;transition:transform .18s ease,box-shadow .18s ease}
+.faculty-card:hover{transform:translateY(-3px);box-shadow:0 8px 22px #0b39751c}
+.faculty-card figure{margin:0;padding:10px 8px 6px}
+.faculty-photo{display:block;width:82%;height:200px;margin:0 auto;object-fit:contain;object-position:center center;border-radius:10px;background:#f2f5f9;border:1px solid #e5eaf1}
+.faculty-photo-missing{display:flex;width:82%;margin:0 auto;align-items:center;justify-content:center;min-height:200px;padding:12px;background:#f2f5f9;color:#65758b;border:1px dashed #aab7c7;border-radius:10px;font-size:12px;overflow-wrap:anywhere}
+.faculty-card figcaption{padding:10px 12px 14px}
+.employee-card .faculty-card-content{text-align:center;padding:10px 12px 14px}
+.employee-photo-placeholder{height:125px;width:82%;margin:10px auto 6px;display:flex;align-items:center;justify-content:center;border:1px dashed #aab7c7;border-radius:10px;background:linear-gradient(135deg,#f2f5f9,#e8eef6);color:#25476e;font-size:34px;font-weight:700;letter-spacing:2px}
+.faculty-name{font-size:16px;line-height:1.35;color:#0b3975;font-weight:700;margin:0 0 8px}
+.faculty-post{display:inline-block;padding:4px 12px;border-radius:20px;background:#fff0dc;color:#9a4b00;font-size:12px;font-weight:700;margin-bottom:9px}
+.faculty-qualification{font-size:13px;line-height:1.5;color:#42536a;margin:0}
+.faculty-qualification strong{color:#173d69}
+.faculty-note{color:#68758b;font-size:13px;margin:12px 0 0}
+@media(max-width:1250px){.faculty-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:900px){.faculty-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.employee-photo-placeholder{height:120px;margin:9px 9px 5px}.faculty-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.faculty-card figure{padding:9px 9px 5px}.faculty-photo,.faculty-photo-missing{height:190px;min-height:190px}.faculty-card figcaption{padding:8px}.faculty-name{font-size:14px}}
+@media(max-width:380px){.faculty-grid{grid-template-columns:1fr}.faculty-photo,.faculty-photo-missing{height:230px;min-height:230px}}
+
+@media(max-width:1200px){
+ .tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .school-header{grid-template-columns:95px minmax(0,1fr) 190px 130px;gap:12px}
+ .school-logo{width:105px;height:105px}
+}
+@media(max-width:800px){
+ .school-header{grid-template-columns:1fr;gap:12px;padding:20px 16px}.founder-box{max-width:230px;margin:0 auto}.founder-photo{height:245px}
+ .school-logo{width:100px;height:100px}
+ .motto br{display:none}
+ .nav-wrap{padding:10px 12px}
+ .menu-toggle{display:flex;align-items:center;justify-content:center;gap:8px;margin-left:auto;width:100%;max-width:100%;padding:12px 15px;border:1px solid #d9e2ef;border-radius:10px;background:#0b3975;color:white;font-size:16px;font-weight:bold;cursor:pointer}
+ .menu-toggle .hamburger{font-size:23px;line-height:1}
+ .tabs{display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:10px 0 0}
+ .tabs.menu-open{display:grid}
+ main{padding:14px}
+ .panel{padding:17px}
+ .hero{height:clamp(250px,55vw,430px);min-height:250px}
+ footer{gap:16px}
+}
+@media(max-width:520px){
+ .topbar{justify-content:center;text-align:center;padding:10px 12px;gap:8px 14px;font-size:13px}
+ .school-header{padding:18px 12px}
+ .school-name{font-size:clamp(22px,6.2vw,31px)}
+ .school-address{font-size:clamp(17px,4.7vw,23px)}
+ .school-header p{font-size:14px}
+ .home-feature-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .home-feature-card{padding:16px;min-height:330px}
+ .home-feature-card p{font-size:14px;line-height:1.75}
+ .home-flash{height:270px}
+ .tabs{grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 0 0;gap:7px}
+ .tab{min-height:68px;padding:6px 3px}
+ .tab .emoji{font-size:18px;margin-bottom:3px}
+ .tab strong{font-size:11px}
+ .tab small{font-size:8px}
+ main{padding:10px}
+ .panel{padding:14px;border-radius:11px;margin-bottom:12px}
+ .form-grid,.leaders-section{grid-template-columns:minmax(0,1fr)}
+ .hero{height:clamp(220px,68vw,360px);min-height:220px}
+ .hero-caption{padding:12px;font-size:18px}
+ .gallery{grid-template-columns:minmax(0,1fr)}
+ .gallery img{height:auto;max-height:320px;object-fit:contain;background:#f7f7f7}
+ footer{padding:5px 8px;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:3px 10px;font-size:9px;line-height:1.25}
+}
+@media(max-width:360px){ 
+ .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tab{min-height:70px}
+ .topbar{font-size:12px}
+}
+
+/* Our Achievements page */
+.achievement-intro{text-align:center;padding:10px 8px 22px}
+.achievement-trophy{display:block;font-size:38px;margin-bottom:5px}
+.achievement-intro h2{color:#0b3975;margin:0 0 7px;font-size:clamp(23px,3vw,32px)}
+.achievement-intro p{margin:0;color:#64748b}
+.achievement-section{min-width:0;background:#fff;border:1px solid #e8edf4;border-radius:12px;padding:18px;margin:0 0 18px;box-shadow:0 3px 12px #0b39750a}
+.achievement-section h3{color:#0b3975;margin:0 0 14px;padding-bottom:10px;border-bottom:2px solid #fff0dc;font-size:19px}
+.achievement-table{width:100%;border:1px solid #e5eaf1;border-radius:9px;overflow:hidden}
+.achievement-row{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:14px;padding:12px 15px;align-items:center;border-bottom:1px solid #e9edf3}
+.achievement-row:last-child{border-bottom:0}
+.achievement-row p{margin:0;line-height:1.45}
+.achievement-head{background:#0b3975;color:#fff;font-weight:700}
+.achievement-top-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);gap:16px;align-items:stretch}
+.achievement-category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+.achievement-name-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.achievement-name-list li,.highlight-list li{position:relative;padding:9px 10px 9px 28px;background:#f7f9fc;border-radius:7px;color:#263f5d;line-height:1.4;overflow-wrap:anywhere}
+.achievement-name-list li:before{content:"✓";position:absolute;left:10px;color:#e87916;font-weight:700}
+.highlight-list{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.highlight-list li:before{content:"🏆";position:absolute;left:8px}
+.highlight-list li{padding-left:34px}
+@media(max-width:900px){.achievement-top-grid{grid-template-columns:1fr}.achievement-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.achievement-category-grid{grid-template-columns:1fr}.achievement-name-list{grid-template-columns:repeat(2,minmax(0,1fr))}.achievement-section{padding:14px}}
+@media(max-width:520px){.achievement-row{grid-template-columns:1fr;gap:4px;padding:11px}.achievement-head{display:none}.achievement-row:not(.achievement-head) p:first-child{font-weight:700;color:#0b3975}.achievement-row:not(.achievement-head) p:nth-child(2){font-size:14px}.achievement-row:not(.achievement-head) p:nth-child(3){font-size:13px;color:#64748b}.achievement-name-list{grid-template-columns:1fr}}
+
+/* Home page: prominent school result preview */
+.school-result-highlight{margin:0 0 20px;padding:22px;border:1px solid #e7d7bb;border-radius:16px;background:linear-gradient(135deg,#fffaf0,#fff 58%,#f3f8ff);box-shadow:0 6px 20px #0b397510}
+.result-highlight-heading{display:flex;align-items:center;justify-content:center;gap:14px;text-align:left;margin-bottom:18px}
+.result-cup{font-size:42px}
+.result-kicker{margin:0 0 3px;color:#b46a08;font-size:13px;font-weight:800;letter-spacing:.04em}
+.result-highlight-heading h2{margin:0;color:#0b3975;font-size:clamp(22px,2.5vw,30px)}
+.result-highlight-heading p:last-child{margin:4px 0 0;color:#607086;font-size:14px}
+.result-highlight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.result-highlight-card{padding:18px;border-radius:13px;text-align:center;border:1px solid #d7e7f5;background:#eff7ff}
+.result-highlight-card.inter{background:#fff7e8;border-color:#f0dfbd}
+.result-level{display:inline-block;padding:5px 14px;border-radius:20px;background:#d9ecfb;color:#15558b;font-weight:800;font-size:14px}
+.result-highlight-card.inter .result-level{background:#ffebc8;color:#925000}
+.result-percent{display:block;margin:8px 0 0;color:#155b94;font-size:clamp(34px,4vw,46px);line-height:1.15}
+.result-highlight-card.inter .result-percent{color:#a75a00}
+.result-caption{display:block;color:#64748b;font-size:12px;margin:2px 0 10px}
+.result-highlight-card p{margin:0;color:#253b55;font-size:14px}
+.result-highlight-card p span{display:inline-block;margin-left:6px;color:#0b3975;font-weight:900}
+.result-highlight-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid #eadfcf;color:#53657b;font-size:14px}
+.result-view-all{border:0;border-radius:8px;padding:11px 17px;background:#ff6900;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.result-view-all:hover{background:#d95000}
+.results-embed{width:100%;height:1150px;border:1px solid #dce5ef;border-radius:10px;background:#fff}
+@media(max-width:600px){.school-result-highlight{padding:15px}.result-highlight-heading{justify-content:flex-start}.result-highlight-grid{grid-template-columns:1fr}.result-highlight-footer{align-items:stretch}.result-view-all{width:100%}.results-embed{height:1450px}}
+
+ .achievement-row {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1fr;
+  gap: 15px;
+  padding: 12px;
+  border-bottom: 1px solid #ddd;
+  align-items: center;
+}
+
+.achievement-row p {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .achievement-row {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+ .main-layout {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 15px;
+    width: 100%;
+}
+
+.section {
+    min-width: 0;
+}
+
+.section-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+}
+
+@media (max-width: 768px) {
+    .main-layout {
+        grid-template-columns: 1fr;
+    }
+}
+}
+ 
+.home-topper-photo-wrap{width:100%;height:480px;max-height:52vh;display:flex;align-items:center;justify-content:center;background:#f5f7fb;border:2px solid #efa21a;border-radius:10px;overflow:hidden}
+.home-topper-photo{width:100%;height:100%;object-fit:contain}
+.home-topper-name{text-align:center;margin:12px 0 5px!important;color:#b45309!important}
+.home-topper-caption{text-align:center;color:#64748b}
+@media(max-width:520px){.home-topper-photo-wrap{height:270px;max-height:unset}}
+
+/* Year-wise topper flash section */
+.topper-showcase{margin-top:18px}
+.topper-showcase-heading{display:flex;align-items:center;justify-content:center;gap:12px;text-align:left;margin-bottom:14px}
+.topper-showcase-heading>span{font-size:34px}
+.topper-showcase-heading h2{margin:0;color:#0b3975}
+.topper-showcase-heading p{margin:3px 0 0;color:#64748b}
+.topper-year-slide{display:none}
+.topper-year-slide.active{display:block;animation:topperFade .55s ease}
+@keyframes topperFade{from{opacity:.25;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.topper-year-heading{text-align:center;color:#a52b0c;margin:5px 0 12px}
+.topper-level-block{margin:12px 0 18px}
+.topper-level-block h3{margin:0 0 9px;padding:8px 12px;border-radius:8px;background:#eaf3ff;color:#0b3975}
+.topper-level-block:nth-of-type(2) h3{background:#fff2dc;color:#9a4b00}
+.topper-rank-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.topper-rank-card{min-width:0;text-align:center;border:1px solid #e2e8f0;border-radius:10px;padding:10px;background:#fff}
+.topper-photo-placeholder{height:145px;display:flex;align-items:center;justify-content:center;background:#f4f6f9;border:1px dashed #aab7c7;border-radius:8px;color:#68758b;margin-bottom:8px}
+.topper-rank-card strong,.topper-rank-card span,.topper-rank-card small{display:block;line-height:1.5}
+.topper-rank-card strong{color:#0b3975}
+.topper-rank-card span{font-weight:600}
+.topper-rank-card small{color:#64748b}
+.topper-note{text-align:center;color:#64748b;font-size:13px;margin:8px 0 0}
+@media(max-width:520px){.topper-rank-grid{gap:7px}.topper-photo-placeholder{height:105px;font-size:12px}.topper-rank-card{padding:6px}.topper-showcase-heading{justify-content:flex-start}}
+
+/* Home page: session results/topper flash at left, independent school-photo flash at right */
+.home-results-photo-layout{display:grid;grid-template-columns:minmax(0,0.82fr) minmax(0,1.18fr);gap:16px;align-items:stretch;margin-bottom:18px}
+.home-results-panel,.home-photo-panel{min-width:0;background:#fff;border:1px solid #f0e1d2;border-radius:13px;padding:14px;box-shadow:0 3px 10px #00000008;overflow:hidden}
+.home-results-panel{min-height:620px;display:flex;flex-direction:column;justify-content:space-between}
+.home-photo-panel h3{margin:3px 0 14px;color:#0b3975;font-size:clamp(17px,1.8vw,22px)}
+.home-photo-panel .home-flash{height:570px}
+.session-result-slide{display:none}
+.session-result-slide.active{display:block;animation:sessionSlideFade .55s ease}
+@keyframes sessionSlideFade{from{opacity:.25;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.session-year-heading{text-align:center;margin:0 0 10px;color:#0b3975;font-size:clamp(20px,2.1vw,28px)}
+.session-result-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.session-result-card{min-width:0;border:1px solid #d7e7f5;background:#eff7ff;border-radius:9px;padding:8px 6px;text-align:center}
+.session-result-card.inter{background:#fff7e8;border-color:#f0dfbd}
+.session-result-card>strong{display:block;color:#15558b;font-size:12px}
+.session-result-card.inter>strong{color:#925000}
+.session-result-percent{display:block;font-size:clamp(22px,2.6vw,32px);font-weight:800;color:#155b94;line-height:1.2}
+.session-result-card.inter .session-result-percent{color:#a75a00}
+.session-result-card>small{display:block;color:#64748b;font-size:10px}
+.session-result-card p{font-size:10px;line-height:1.4;margin:4px 0 0;color:#253b55}
+.session-topper-group{margin:10px 0 14px}
+.session-topper-group h3{font-size:16px;color:#9a4b00;margin:0 0 7px;padding:5px 8px;background:#fff0df;border-radius:7px}
+.session-topper-group.inter h3{color:#174c91;background:#eaf2ff}
+.session-topper-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.session-topper-card{min-width:0;text-align:center;border:1px solid #e7a05e;border-radius:9px;padding:6px 4px;background:#fff8f1}
+.session-topper-card.inter{border-color:#6f93cf;background:#f3f7ff}
+/* Portrait topper photo frame: show the full vertical photograph without cutting faces */
+.session-topper-photo{width:min(100%,150px);aspect-ratio:3/4;height:auto;box-sizing:border-box;display:flex;align-items:center;justify-content:center;margin:0 auto 7px;border-radius:8px;background:#fff;color:#fff;font-size:12px;font-weight:700;overflow:hidden;border:1px solid #e6eaf0}
+.session-topper-photo img{display:block;width:100%;height:100%;object-fit:contain;object-position:center center;border-radius:7px;background:#fff}
+.session-topper-card.inter .session-topper-photo{background:#4775c2}
+.session-topper-card strong,.session-topper-card span{display:block;line-height:1.3;overflow-wrap:anywhere}
+.session-topper-card strong{font-size:12px;color:#843d06}
+.session-topper-card.inter strong{color:#174c91}
+.session-topper-card span{font-size:11px;margin-top:2px;color:#28384c}
+.session-topper-card b{font-size:11px;color:#0b3975}
+.session-slider-indicator{text-align:center;color:#7a8797;font-size:10px;margin-top:4px}
+.session-merit{display:block;margin-top:5px;color:#8a4b08;font-weight:700;font-size:11px;line-height:1.35}
+@media(max-width:900px){
+ .home-results-photo-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+ .home-results-panel{min-height:590px}
+ .home-photo-panel .home-flash{height:540px}
+}
+@media(max-width:700px){
+ .home-results-photo-layout{grid-template-columns:minmax(0,1fr)}
+ .home-results-panel{min-height:unset}
+ .home-photo-panel .home-flash{height:340px}
+}
+@media(max-width:380px){
+ .session-topper-grid{gap:4px}
+ .session-topper-card{padding:4px 2px}
+ .session-topper-card span{font-size:10px}
+}
+
+.session-loading{padding:24px 12px;text-align:center;color:#65758b;line-height:1.7}
+
+
+/* Equal-size home panels: Result/Topper and School Photo Flash */
+.home-results-photo-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.home-results-panel,
+.home-photo-panel {
+  min-width: 0;
+  min-height: 700px;
+  height: 100%;
+  box-sizing: border-box;
+}
+.home-photo-panel {
+  display: flex;
+  flex-direction: column;
+}
+.home-photo-panel .home-flash {
+  flex: 1 1 auto;
+  min-height: 570px;
+  height: auto;
+}
+@media (max-width: 900px) and (min-width: 701px) {
+  .home-results-photo-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .home-results-photo-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-results-panel,
+  .home-photo-panel {
+    min-height: unset;
+    height: auto;
+  }
+  .home-photo-panel .home-flash {
+    flex: none;
+    height: 340px;
+    min-height: 0;
+  }
+}
+
+
+/* Our Goal page: two goal frames, each with Hindi and English columns */
+.goal-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch;margin-top:16px}
+.goal-column{min-width:0;padding:18px;border:1px solid #e7d7bb;border-radius:12px;background:#fffaf2}
+.goal-column h3{margin:0 0 14px;color:#a52b0c;line-height:1.35;text-align:center}
+.goal-language-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
+.goal-language-card{min-width:0;padding:13px;border:1px solid #eadfce;border-radius:9px;background:#fff}
+.goal-language-card h4{margin:0 0 9px;color:#9a4b00;font-size:15px;text-align:center;padding-bottom:7px;border-bottom:1px solid #eadfce}
+.goal-language-card p{margin:0;line-height:1.75;color:#263f5d;text-align:justify;overflow-wrap:anywhere}
+.school-goal{background:#f3f8ff;border-color:#cbdcf3}
+.school-goal h3{color:#0b3975}
+.school-goal .goal-language-card h4{color:#0b3975;border-bottom-color:#dce7f5}
+@media(max-width:700px){.goal-columns{grid-template-columns:minmax(0,1fr)}.goal-column{padding:15px}}
+@media(max-width:500px){.goal-language-columns{grid-template-columns:minmax(0,1fr)}.goal-language-card{padding:12px}}
+
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span>📍 Shahganj, Sultanpur, Uttar Pradesh</span>
+  <span>Knowledge brings humility; humility brings worthiness, worthiness brings prosperity, and prosperity leads to righteous happiness.</span>
+  <div class="login-menu" id="loginMenu">
+    <button class="login-toggle" id="loginToggle" type="button" aria-expanded="false" aria-controls="loginOptions">Login ▾</button>
+    <div class="login-options" id="loginOptions" role="menu">
+      <a role="menuitem" href="https://login.shantiraman.co.in">School Login</a>
+      <a role="menuitem" href="https://student.shantiraman.co.in">Student Login</a>
+      <a role="menuitem" href="https://login.shantiraman.co.in/website-topper-admin">Topper Management</a>
+    </div>
+  </div>
+</div>
+
+<header class="school-header">
+  <div>
+    <img class="school-logo" src="assets/photos/school-logo.png" alt="School Logo">
+  </div>
+  <div>
+    <div class="school-photo-frame">
+      <img class="school-photo active" src="assets/photos/School-Photo-1.jpg" alt="School photo">
+      <h1 class="school-name school-photo-title">Ramraji Saraswati Balika Vidya Mandir Inter College, Shahganj, Sultanpur</h1>
+    </div>
+    <p><b>✦ Knowledge brings humility &nbsp; | &nbsp; Vidya Bharati School ✦</b></p>
+  </div>
+  <div class="founder-box">
+    <img class="founder-photo" src="assets/photos/ramraji.jpg" alt="School Founder">
+    <p class="founder-name">School Founder</p>
+  </div>
+  <div class="motto">“A strong step towards<br> values, education and<br> nation building”</div>
+</header>
+
+<div class="nav-wrap">
+<button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="tabs"><span class="hamburger" aria-hidden="true">☰</span><span>Menu</span></button>
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-page="home"><span class="emoji">🏠</span><strong>Home</strong><small>Welcome to our school</small></button>
   <button class="tab" data-page="about"><span class="emoji">🏫</span><strong>About Us</strong><small> Establishment, Recognition & more </small></button>
   <button class="tab" data-page="about-goal"><span class="emoji">🎯</span><strong>Our Goal</strong><small>Vidya Bharati & School Goal</small></button>
   <button class="tab" data-page="about-message"><span class="emoji">💬</span><strong>Message</strong><small> Manager & Principal</small></button>
@@ -672,8 +1345,700 @@ home: `
 </section>
 `,
 about: `
-</section>
+<section>
+  <section class="leaders-section" id="about-introduction">
+    <article class="leader-card">
+<h4> Establishment - </h4><p> The school was started in July 1988 to fulfill the above mentioned objectives. This is a small and new effort to create Indian values ​​and Indian values ​​of life. </p> 
+          <h4> Recognition - </h4><p> The institution is recognized by the Secondary Education Council of Uttar Pradesh. </p> 
+          <h4> Curriculum - </h4><p> Teaching work is done on the basis of textbooks prescribed by the Secondary Education Council, Uttar Pradesh. </p> 
+          <h4> Teaching session - </h4><p> The teaching session of the school is from 01 April to 31 March. Arrangement for boys/girls (co-education) from 6 to 8. </p> 
+          <h4> Teaching subjects - </h4><p> All subjects till high school, Inter-Literary classes - Hindi, Sanskrit, English, Economics, Home Science, History and Science classes </p> 
+          <h4>Medium of instruction - </h4><p>The medium of instruction from class 6 to 12 is Hindi/English.</p> 
+          <h4> Features of the school - </h4><p> Development of all-round personality based on Indian culture. </p> 
+          <h4> Modern education system - </h4><p> Smart class system. Proper guidance of girl students in terms of proper organization of cultural and national festivals and art acting etc. Proper development of interests through student MP.</p>
+    </article>
+    <article class="leader-card">
+          <h4> स्थापना - </h4><p> विद्यालय का शुभारम्भ, जुलाई 1988 को उपर्युक्त उद्देश्यों की पूर्ति के लिए किया गया। भारतीय अधिष्ठान, भारतीय जीवन मूल्यों के निर्माण हेतु यह लघु और नूतन प्रयास है। </p>
+          <h4> मान्यता - </h4><p> संस्था माध्यमिक शिक्षा परिषद उ०प्र० द्वारा मान्यता प्राप्त है। </p>
+          <h4> पाठ्यक्रम - </h4><p> माध्यमिक शिक्षा परिषद उ०प्र० द्वारा निर्धारित पाठ्यपुस्तकों के आधार पर शिक्षण कार्य होता है। </p>
+          <h4> शिक्षण सत्र - </h4><p> विद्यालय का शिक्षण-सत्र 01 अप्रैल से 31 मार्च तक होता है। 6 से 8 तक बालक/बालिकाओं (सह शिक्षा) की व्यवस्था। </p>
+          <h4> शिक्षण-विषय - </h4><p> हाईस्कूल तक सभी विषय, इण्टर- साहित्यिक वर्ग- हिन्दी, संस्कृत, अंग्रेजी, अर्थशास्त्र, गृहविज्ञान, इतिहास एवं विज्ञान वर्ग </p>
+          <h4> शिक्षा का माध्यम - </h4><p> कक्षा 6 से 12 तक शिक्षण माध्यम हिन्दी/अंग्रेजी है।</p>
+          <h4> विद्यालय की विशेषताएं - </h4><p> भारतीय संस्कृति पर आधारित सर्वांगीण व्यक्तित्व का विकास। </p>
+          <h4> आधुनिकतम शिक्षा व्यवस्था - </h4><p> स्मार्ट क्लास की व्यवस्था। सांस्कृतिक, राष्ट्रीय पर्वों का विधिवत आयोजन एवं कला अभिनय आदि की दृष्टि से छात्राओं का समुचित मार्गदर्शन। छात्रा सांसद के माध्यम से अभिरुचियों का सम्यक विकास।</p>    </article>
+  </section>
+<section class="panel" id="about-goal">
+    <h2 style="text-align:center;color:#0b3975;">🎯 Our Goal</h2>
+    <div class="goal-columns">
+      <article class="goal-column vidya-goal">
+        <div class="goal-language-columns">
+          <section class="goal-language-card">
+            <h4>Our goal</h4>
+            <p>Our goal is to develop a national system of education that fosters a generation of youth who are rooted in Hindutva (Hindu ethos) and deeply patriotic—individuals who are fully developed in physical, 
+            vital, mental, intellectual, and spiritual dimensions. Such youth should be capable of successfully confronting the challenges of contemporary life and dedicated to uplifting less fortunate and marginalized 
+            communities by liberating them from social evils, exploitation, and injustice, thereby helping to transform national life into one that is harmonious, cultured, and refined.</p>
+          </section>
+          <section class="goal-language-card">
+            <h4>हमारा लक्ष्य</h4>
+            <p> इस प्रकार की राष्ट्रीय शिक्षा-पद्धति का विकास करना है, जिसके द्वारा ऐसी युवा-पीढ़ी का निर्माण हो सके जो हिन्दुत्वनिष्ठ एवं राष्ट्रभक्त हो, शारीरिक, प्राणिक, मानसिक, बौद्धिक एवं आध्यात्मिक दृष्टि से पूर्ण विकसित हो तथा जो जीवन की वर्तमान चुनौतियों 
+                 का सामना सफलतापूर्वक कर सके और उसका जीवन ग्रामों, वनों, शिक्षित-अशिक्षित एवं झुग्गी-झोपड़ियों में निवास करने वाले दीन-दुःखी अव्यवस्थित अपने बन्धुओं को सामाजिक कुरीतियों, शोषण एवं अन्याय से मुक्त कराकर राष्ट्र जीवन को समरस, सुसंस्कृत
+                 एवं सुसंगठित बनाने के लिए समर्पित हो।</p>
+          </section>
+        </div>
+      </article>
+      <article class="goal-column school-goal">
+        <h3>School’s Goal</h3>
+        <div class="goal-language-columns">
+          <section class="goal-language-card">
+            <h4>School News</h4>
+            <p>Every nation develops its educational policy and system by taking into account its unique cultural and social traditions, as well as its historical beliefs and perspectives. The primary objective of an
+               educational system is to cultivate refined human beings and responsible, ideal citizens. Education serves as a powerful instrument for the development of the individual and the renewal of the nation; it 
+               is through education that a nation realizes its aspirations. By fostering values, virtues, subject-specific knowledge, and an intellectual outlook, education prepares individuals to contribute to the common 
+               good, public welfare, and the creation of a new social structure. We are committed to establishing an educational system that is child-centered, activity-based, guided by teachers, and nurtured by society. 
+               The creation, sustenance, and development of this system are the collective responsibility of all citizens—regardless of whether their own children are students in these schools. We, as Indians, believe that 
+               education is the foundation of human civilization—a pursuit that has always been rooted in the spirit of service. It is essential that the responsibility for education be entrusted to teachers and citizens 
+               who are inspired by this same spirit of service. It is with the aim of realizing these aspirations that 'Ramraji Saraswati Balika Vidya Mandir Intermediate School' in Shahganj, Sultanpur, has been established.
+               Beyond providing modern academic facilities and an environment conducive to the cultivation of virtues and personal development, the institution inspires a commitment not merely to personal advancement, but to 
+               the service of 'Bharat Mata' (Mother India).</p>
+          </section>
+          <section class="goal-language-card">
+            <h4>विद्यालय वृत्त </h4>
+            <p> प्रत्येक राष्ट्र अपनी विशिष्ट संस्कृति-सामाजिक परम्पराओं एवं ऐतिहासिक मान्यताओं तथा परिदृश्यों को ध्यान में रखकर अपनी शिक्षानीति और शिक्षा प्रणाली को विकसित करता है। शिक्षा प्रणाली का प्रमुख उद्देश्य सुसंस्कृत मानव एवं उत्तरदायी तथा आदर्श नागरिक का
+                सृजन करना होता है। शिक्षा मनुष्य के निर्माण तथा राष्ट्रीय नव सृजन का सशक्त माध्यम है। शिक्षा से ही राष्ट्र अपनी आकांक्षाओं की प्राप्ति करता है। शिक्षा, संस्कार, गुण, विषयगत ज्ञान तथा बौद्धिक दृष्टि सम्पन्न बनाकर मनुष्य को स्वीकार, लोक कल्याण तथा नव 
+                सामाजिक संरचना के लिए तैयार करती है। हम ऐसी शिक्षा व्यवस्था का निर्माण करने के लिए संकल्पित हैं जो बाल केन्द्रित, क्रिया आधारित, शिक्षक नियन्त्रित एवं समाज पोषित हो। इस शिक्षा प्रणाली का निर्माण, पोषण एवं विकास सभी नागरिकों का दायित्व होगा। 
+                चाहे उनके बच्चे इन विद्यालयों से विद्यार्थी हो या नहीं। हम भारतीय यह मानते हैं कि शिक्षा मानव सभ्यता की नींव है। यह सर्वदा से ही सेवा का कार्य कर रही है। आवश्यकता है कि सेवाभाव से अनुप्राणित शिक्षकों और नागरिकों पर शिक्षा का भार छोड़ा जाय। इन्हीं 
+                सब कल्पनाओं को साकार करने हेतु अग्रसर है। आपका अपना रामराजी सरस्वती बालिका विद्या मन्दिर इण्टरमीडिएट विद्यालय, शाहगंज-सुलतानपुर में जहाँ अध्ययन की आधुनिक सुख-सुविधाएं हैं, गुणों के संवर्धन एवं व्यक्तित्व विकास का वातावरण है। वही मात्र निजी 
+                जीवन को ऊँचा करने का ही नहीं अपितु भारत माता की सेवा करने का संकल्प जगाता है।</p>
+
+  </section>
+        </div>
+      </article>
+    </div>
+  </section>
   <section class="leaders-section" id="about-message">
+    <article class="leader-card">
+      <img class="leader-photo" src="${photo("manager.jpg")}" alt="School Manager">
+      <h3>School Manager</h3>
+      <p>We believe that education is the most powerful tool to empower young girls and shape a brighter future for society. Our institution is deeply committed to providing a safe, nurturing, and excellent learning environment where every girl can realize her full potential. Along with academic brilliance, we instill strong cultural values, moral ethics, and discipline to help our students become responsible and confident citizens. I extend my heartfelt gratitude to our dedicated teachers and supportive parents who partner with us in this beautiful journey of learning and empowerment.</p>
+      <b>Dr. Tulika Gupta (Manager)</b>
+    </article>
+    <article class="leader-card">
+      <img class="leader-photo" src="${photo("principal.jpg")}" alt="Principal Renu Singh">
+      <h3>Principal’s Message</h3>
+      <p>It is a privilege to welcome you to this esteemed institution. At Ramraji Saraswati Vidya Mandir Inter College, Shahganj, Sultanpur, we are committed to providing an inspiring and supportive environment where every individual can discover their true potential. Our focus extends beyond academic excellence alone; we believe in the holistic development of our students, fostering ethics, critical thinking, and strong moral values. With modern facilities, we aim to prepare our students to become responsible global citizens and leaders. We firmly believe that education is a collaborative journey shared between the school and the home. I invite you to stay connected with us to learn more about our curriculum, academic pursuits, and vibrant school events.</p>
+      <b>Renu Singh (Principal)</b>
+    </article>
+  </section>
+  <section class="panel">
+  <h2>Our Former Principals</h2>
+
+  <div class="faculty-grid">
+
+    <article class="faculty-card">
+      <figure>
+        <img class="faculty-photo"
+             src="assets/photos/staff/kusum_singh.jpg"
+             alt="Mrs. Kusum Singh"
+             loading="lazy"
+             onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: kusum_singh.jpg</div>');this.remove();">
+
+        <figcaption>
+          <h3 class="faculty-name">Mrs. Kusum Singh</h3>
+          <span class="faculty-post">Start to 31 March 2020</span>
+        </figcaption>
+      </figure>
+    </article>
+
+    <article class="faculty-card">
+      <figure>
+        <img class="faculty-photo"
+             src="assets/photos/staff/kiran_lata_singh.jpg"
+             alt="Mrs. Kiran Lata Singh"
+             loading="lazy"
+             onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: kiran_lata_singh.jpg</div>');this.remove();">
+
+        <figcaption>
+          <h3 class="faculty-name">Mrs. Kiran Lata Singh</h3>
+          <span class="faculty-post">1 April 2020 - 17 May 2020</span>
+        </figcaption>
+      </figure>
+    </article>
+
+    <article class="faculty-card">
+      <figure>
+        <img class="faculty-photo"
+             src="assets/photos/staff/Rekha_singh.jpg"
+             alt="Mrs. Rekha Singh"
+             loading="lazy"
+             onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Rekha_singh.jpg</div>');this.remove();">
+
+        <figcaption>
+          <h3 class="faculty-name">Mrs. Rekha Singh</h3>
+          <span class="faculty-post">18 May 2020 - 02 April 2026</span>
+        </figcaption>
+      </figure>
+    </article>
+
+  </div>
+</section>
+`,
+
+admissions: `
+  <section class="panel">
+    <div class="page-heading-row">
+      <h3>Admission Information</h3>
+      <a class="page-action-btn" href="https://student.shantiraman.co.in/online-admission" target="_blank" rel="noopener noreferrer" aria-label="Open the online admission form in a new tab">📝 Apply Online</a>
+    </div>
+    <p>Apply online for admission or obtain an admission form from the school.</p>
+    <p>Apply online for admission or collect an admission form from the school.</p>
+    <p>Only after filling out the online form and submitting a copy of it to the school office will you be eligible to appear for the school entrance examination; you will not be able to 
+    take the entrance examination without submitting the form to the office.</p>
+    <p>Students become eligible for the school entrance examination only after completing the online form and submitting a copy to the school office.</p>
+    <p>Online admission for the 2027–28 session is scheduled to begin in the last week of December.</p>
+  </section>
+`,
+achievements: `
+  <section class="panel achievements-page">
+    <div class="achievement-intro">
+      <span class="achievement-trophy">🏆</span>
+      <h2>Our Achievements</h2>
+      <p>Celebrating the achievements and success of our students.</p>
+    </div>
+
+    <div class="achievement-top-grid">
+    <section class="achievement-section">
+      <h3>🌟 Our Illustrious Female Students</h3>
+      <div class="achievement-table">
+        <div class="achievement-row achievement-head"><p>Name</p><p>Designation</p><p>Place</p></div>
+        <div class="achievement-row"><p>Pratibha Verma</p><p>District Magistrate</p><p>Jaipur</p></div>
+        <div class="achievement-row"><p>Abha Singh</p><p>Superintendent of Police</p><p>Gorakhpur</p></div>
+        <div class="achievement-row"><p>Sakshi Srivastava</p><p>Village Development Officer</p><p>Ayodhya</p></div>
+        <div class="achievement-row"><p>Prachi Srivastava</p><p>Assistant Commissioner</p><p>Noida</p></div>
+        <div class="achievement-row"><p>Garima Singh</p><p>Military Officer</p><p>Government of India</p></div>
+      </div>
+    </section>
+
+    <section class="achievement-section school-highlights">
+      <h3>🏅 School Highlights</h3>
+      <ul class="highlight-list">
+        <li>Pratibha Verma secured 3rd position in the state in 2013 High School.</li>
+        <li>Anshika Soni secured 7th position in the state in 2023 High School.</li>
+        <li>Richa Pandey secured 13th position in the state in 2009 High School.</li>
+        <li>Shweta Singh secured 1st position in the district in 1998 High School.</li>
+      </ul>
+    </section>
+    </div>
+
+    <div class="achievement-category-grid">
+      <section class="achievement-section">
+        <h3>🩺 Our Students Who Became Doctors</h3>
+        <ul class="achievement-name-list">
+          <li>Dr. Swati Singh</li><li>Dr. Aastha Tripathi</li><li>Dr. Shweta Singh</li>
+          <li>Dr. Nidhi Barnwal</li><li>Dr. Sippy Maurya</li><li>Dr. Seema Gupta</li>
+          <li>Dr. Meenakshi Tiwari</li><li>Dr. Nimisha Singh</li><li>Dr. Anamika Pandey</li>
+          <li>Dr. Namita Singh</li>
+        </ul>
+      </section>
+
+      <section class="achievement-section">
+        <h3>⚙️ Our Students Who Became Engineers</h3>
+        <ul class="achievement-name-list">
+          <li>Manisha Chaturvedi</li><li>Pragya Mishra</li><li>Anupriya Pal</li>
+          <li>Mandavi Tiwari</li><li>Smriti Pandey</li><li>Priya Srivastava</li>
+          <li>Namrata Singh</li><li>Jyoti Verma</li><li>Priyam Singh</li>
+          <li>Tripti Srivastava</li><li>Arvi Upadhyay</li><li>Anchal</li>
+          <li>Pallavi Srivastava</li>
+        </ul>
+      </section>
+
+      <section class="achievement-section">
+        <h3>📚 Our Students Who Became Teachers</h3>
+        <ul class="achievement-name-list">
+          <li>Dr. Pallavi Tiwari</li><li>Dr. Preeti Prakash</li><li>Dr. Amita Singh</li>
+          <li>Sarita Pandey</li><li>Kirti Singh</li><li>Pooja Singh</li>
+          <li>Saumya Srivastava</li><li>Divya Pandey</li><li>Vartika Khare</li>
+          <li>Anuja Gupta</li><li>Richa Pandey</li><li>Geeta Singh</li>
+          <li>Shalini Singh</li><li>Charul Gupta</li><li>Mahima Kasaudhan</li>
+        </ul>
+      </section>
+    </div>
+  </section>
+`,
+Faculties: `
+   <section class="panel principal-profile-panel">
+     <h2 style="text-align:center;">Principal</h2>
+     <div class="principal-profile-card">
+       <img class="principal-profile-photo" src="assets/photos/principal.jpg" alt="Mrs. Renu Singh, Principal" loading="lazy">
+       <h3 class="faculty-name">Mrs. Renu Singh</h3>
+       <span class="faculty-post">Principal</span>
+     </div>
+   </section>
+   <section class="panel">
+     <h2>Our Respected Teachers</h2>
+     <div class="faculty-grid">
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Roli_Srivastava.jpg" alt="Mrs. Roli Srivastava" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Roli_Srivastava.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Roli Srivastava</h3>
+             <span class="faculty-post">PGT</span>
+             <p class="faculty-qualification">M.A., Sangeet Prabhakar</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Kusum_Srivastava.jpg" alt="Mrs. Kusum Srivastava" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Kusum_Srivastava.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Kusum Srivastava</h3>
+             <span class="faculty-post">PGT</span>
+             <p class="faculty-qualification">M.A., B.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Ranjana_Mishra.jpg" alt="Mrs. Ranjana Mishra" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Ranjana_Mishra.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Ranjana Mishra</h3>
+             <span class="faculty-post">PGT</span>
+             <p class="faculty-qualification">M.A., B.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Kirti_Singh.jpg" alt="Mrs. Kirti Singh" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Kirti_Singh.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Kirti Singh</h3>
+             <span class="faculty-post">PGT</span>
+             <p class="faculty-qualification">M.Sc., B.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Meena_Devi.jpg" alt="Mrs. Meena Devi" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Meena_Devi.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Meena Devi</h3>
+             <span class="faculty-post">PGT</span>
+             <p class="faculty-qualification">M.Sc., B.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Supriya_Verma.jpg" alt="Mrs. Supriya Srivastava" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Supriya_Verma.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Supriya Srivastava</h3>
+             <span class="faculty-post">PGT</span>
+             <p class="faculty-qualification">M.A., B.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Preeti_Singh.jpg" alt="Mrs. Preeti Singh" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Preeti_Singh.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Preeti Singh</h3>
+             <span class="faculty-post">PGT</span>
+             <p class="faculty-qualification">M.A.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Narendra_Kumar_Chauhan.jpg" alt="Mr. Narendra Kumar Chauhan" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Narendra_Kumar_Chauhan.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mr. Narendra Kumar Chauhan</h3>
+             <span class="faculty-post">PGT</span>
+             <p class="faculty-qualification">M.Sc., B.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Rajni_Shukla.jpg" alt="Mrs. Rajni Shukla" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Rajni_Shukla.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Rajni Shukla</h3>
+             <span class="faculty-post">PGT</span>
+             <p class="faculty-qualification">M.A., B.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Namita_Agrahari.jpg" alt="Miss Namita Agrahari" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Namita_Agrahari.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Miss Namita Agrahari</h3>
+             <span class="faculty-post">TGT</span>
+             <p class="faculty-qualification">M.A., B.P.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Bindu_Singh.jpg" alt="Mrs. Bindu Singh" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Bindu_Singh.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Bindu Singh</h3>
+             <span class="faculty-post">TGT</span>
+             <p class="faculty-qualification">M.A., B.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Pooja_Singh.jpg" alt="Mrs. Pooja Singh" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Pooja_Singh.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Pooja Singh</h3>
+             <span class="faculty-post">TGT</span>
+             <p class="faculty-qualification">M.A., P.G.D.C.A.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Kanchan_Singh.jpg" alt="Mrs. Kanchan Singh" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Kanchan_Singh.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Kanchan Singh</h3>
+             <span class="faculty-post">TGT</span>
+             <p class="faculty-qualification">M.A., B.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Preeti_Singh_2.jpg" alt="Dr. Preeti Singh" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Preeti_Singh_2.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Dr. Preeti Singh</h3>
+             <span class="faculty-post">TGT</span>
+             <p class="faculty-qualification">M.A., B.Ed., P.G.D.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Sanju_Shukla.jpg" alt="Mrs. Sanju Shukla" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Sanju_Shukla.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Sanju Shukla</h3>
+             <span class="faculty-post">TGT</span>
+             <p class="faculty-qualification">M.A., B.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Mangla_Pandey.jpg" alt="Mrs. Mangla Pandey" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Mangla_Pandey.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mrs. Mangla Pandey</h3>
+             <span class="faculty-post">TGT</span>
+             <p class="faculty-qualification">M.A., B.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card">
+         <figure>
+           <img class="faculty-photo" src="assets/photos/staff/Subhash_Srivasta.jpg" alt="Mr. Subhash Srivasta" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Photo not found: Subhash_Srivasta.jpg</div>');this.remove();">
+           <figcaption>
+             <h3 class="faculty-name">Mr. Subhash Srivasta</h3>
+             <span class="faculty-post">TGT</span>
+             <p class="faculty-qualification">M.A., B.Ed.</p>
+           </figcaption>
+         </figure>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Ratnam_Singh.jpg" alt="Ratnam Singh" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Ratnam_Singh.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Ratnam Singh</h3>
+           <span class="faculty-post">PRT</span>
+           <p class="faculty-qualification">M.A., B.Ed.</p>
+         </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Pratiksha_Singh.jpg" alt="Pratiksha Singh" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Pratiksha_Singh.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Pratiksha Singh</h3>
+           <span class="faculty-post">PRT</span>
+           <p class="faculty-qualification">Post Graduation (M.A.)</p>
+         </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Nisha_Tripathi.jpg" alt="Nisha Tripathi" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Nisha_Tripathi.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Nisha Tripathi</h3>
+           <span class="faculty-post">PRT</span>
+           <p class="faculty-qualification">B.Sc., B.Ed.</p>
+         </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Bavita.jpg" alt="Bavita" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Bavita.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Bavita</h3>
+           <span class="faculty-post">PRT</span>
+           <p class="faculty-qualification">M.A., B.Ed.</p>
+         </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Prasanna_Kumar_Singh.jpg" alt="Prasanna Kumar Singh" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Prasanna_Kumar_Singh.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Prasanna Kumar Singh</h3>
+           <span class="faculty-post">PRT</span>
+           <p class="faculty-qualification">B.Sc., B.Ed.</p>
+         </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Chandra_Shekhar_Mishra.jpg" alt="Chandra Shekhar Mishra" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Chandra_Shekhar_Mishra.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Chandra Shekhar Mishra</h3>
+           <span class="faculty-post">PRT</span>
+           <p class="faculty-qualification">M.A., B.Ed.</p>
+         </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Sarita_Singh.jpg" alt="Sarita Singh" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Sarita_Singh.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Sarita Singh</h3>
+           <span class="faculty-post">PRT</span>
+           <p class="faculty-qualification">Not provided in report</p>
+         </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Pooja_Tiwari.jpg" alt="Pooja Tiwari" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Pooja_Tiwari.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Pooja Tiwari</h3>
+           <span class="faculty-post">PRT</span>
+           <p class="faculty-qualification">Post Graduation (M.A.)</p>
+         </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Sweta_Singh.jpg" alt="Sweta Singh" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Sweta_Singh.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Sweta Singh</h3>
+           <span class="faculty-post">PRT</span>
+           <p class="faculty-qualification">M.A., B.Ed.</p>
+         </div>
+       </article>
+     </div>
+   </section>
+   <section class="panel">
+     <h2>Our Economic Pillars</h2>
+     <div class="faculty-grid">
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Guru_Prasad_Shukla.jpg" alt="Guru Prasad Shukla" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Guru_Prasad_Shukla.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Guru Prasad Shukla</h3>
+           <p class="faculty-qualification">Graduation (B.A.)</p>
+         </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Pradeep_Kumar.jpg" alt="Pradeep Kumar" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Pradeep_Kumar.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Pradeep Kumar</h3>
+           <p class="faculty-qualification">M.Com.</p>
+         </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Praveen_Kumar_Tiwari.jpg" alt="Praveen Kumar Tiwari" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Praveen_Kumar_Tiwari.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Praveen Kumar Tiwari</h3>
+           <p class="faculty-qualification">B.A., P.G.D.C.A.</p>
+         </div>
+       </article>
+     </div>
+   </section>
+   <section class="panel">
+     <h2>Support Staff</h2>
+     <div class="faculty-grid">
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Asha_Devi.jpg" alt="Asha Devi" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Asha_Devi.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Asha Devi</h3>
+           </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Jiyalal.jpg" alt="Jiyalal" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Jiyalal.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Jiyalal</h3>
+           </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Anil_Kumar_Yadav.jpg" alt="Anil Kumar Yadav" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Anil_Kumar_Yadav.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Anil Kumar Yadav</h3>
+           </div>
+       </article>
+       <article class="faculty-card employee-card">
+         <img class="faculty-photo" src="assets/photos/staff/Anjali.jpg" alt="Anjali" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Anjali.jpg</div>');this.remove();">
+         <div class="faculty-card-content">
+           <h3 class="faculty-name">Anjali</h3>
+           </div>
+       </article>
+       <article class="faculty-card employee-card">
+ <img class="faculty-photo" src="assets/photos/staff/Radha_Devi.jpg" alt="Radha Devi" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Radha_Devi.jpg</div>');this.remove();">
+ <div class="faculty-card-content">
+  <h3 class="faculty-name">Radha Devi</h3>
+  </div>
+</article>
+       <article class="faculty-card employee-card">
+ <img class="faculty-photo" src="assets/photos/staff/Kamala_Devi.jpg" alt="Kamala Devi" loading="lazy" onerror="this.onerror=null;this.insertAdjacentHTML('afterend','<div class=&quot;faculty-photo-missing&quot;>Add photo: Kamala_Devi.jpg</div>');this.remove();">
+ <div class="faculty-card-content">
+  <h3 class="faculty-name">Kamala Devi</h3>
+  </div>
+</article>
+     </div>
+   </section>
+`, 
+gallery: `
+  <section class="panel"><h3>School Photo Gallery</h3><p>Click any photo to explore the complete school photo and video gallery.</p>
+    <div class="gallery">
+      <a href="https://drive.google.com/drive/folders/1W8Rb2n_HDu9NUQifH3kloEm6rWwcb8lI" target="_blank" rel="noopener noreferrer" aria-label="Open school event gallery"><img src="${photo("gallery-1.jpg")}" alt="School event"></a>
+      <a href="https://drive.google.com/drive/folders/1J0sLu21oqrk1l6cWjFpOZNKUn-S5weTI" target="_blank" rel="noopener noreferrer" aria-label="Open school function gallery"><img src="${photo("gallery-2.jpg")}" alt="School function"></a>
+      <a href="https://drive.google.com/drive/folders/1W5pOxsohhlOkfTB2Cg1gL6b_v2CEE9_J" target="_blank" rel="noopener noreferrer" aria-label="Open school activity gallery"><img src="${photo("gallery-3.jpg")}" alt="School activity"></a>
+      <a href="https://drive.google.com/drive/folders/1p58NxlLWONhJB9f0LD_tY1KlJncwo-sw" target="_blank" rel="noopener noreferrer" aria-label="Open school campus gallery"><img src="${photo("gallery-4.jpg")}" alt="School campus"></a>
+    </div>
+  </section>
+`,
+results: `
+  <section class="panel">
+    <div class="page-heading-row">
+      <div><h3>Year-wise Examination Results</h3><p style="margin:5px 0 0">Detailed records for High School and Intermediate examinations.</p></div>
+      <a class="page-action-btn" href="https://student.shantiraman.co.in/std-result" target="_blank" rel="noopener noreferrer" aria-label="Open student result portal">📊 View Student Results</a>
+    </div>
+    <iframe class="results-embed" src="high_school_inter_result_side_by_side.html" title="Year-wise High School and Intermediate Examination Results" loading="lazy"></iframe>
+    <p style="font-size:13px;color:#64748b">Note: The Home Page highlights the latest session’s results and toppers. The complete year-wise record is available here.</p>
+  </section>
+`, 
+notices: `
+  <section class="panel"><h3>School Notices</h3>
+    <p><b>Admissions and Academic Updates</b><br>Please contact the school office for current, verified announcements.</p>
+    <hr>
+    <p><b>Examination Schedule and Results</b><br>Check with the school for official dates and result announcements.</p>
+  </section>
+`,
+contact: `
+  <section class="panel">
+    <h3>Contact Us</h3>
+    <p><b>Ramraji Saraswati Balika Vidya Mandir Inter College</b></p>
+    <p>📍 Shahganj, Sultanpur, Uttar Pradesh</p>
+    <p>📞 Phone: <a href="tel:+919415469746">+91 9415469746</a></p>
+    <p>✉️ Email: <a href="mailto:ramrajisln@gmail.com">ramrajisln@gmail.com</a></p>
+    <h3>Follow Us</h3>
+    <div class="social-buttons">
+      <a class="social-btn facebook" href="https://www.facebook.com/profile.php?id=100077401940891" target="_blank" rel="noopener noreferrer" aria-label="Visit our Facebook page"><span aria-hidden="true">f</span> Facebook</a>
+      <a class="social-btn instagram" href="https://www.instagram.com/ramrajisln/" target="_blank" rel="noopener noreferrer" aria-label="Visit our Instagram page"><span aria-hidden="true">◎</span> Instagram</a>
+      <a class="social-btn whatsapp" href="https://wa.me/919415469746" target="_blank" rel="noopener noreferrer" aria-label="Contact the school on WhatsApp"><span aria-hidden="true">☎</span> WhatsApp</a>
+      <a class="social-btn youtube" href="https://www.youtube.com/@ramrajisultanpur4654" target="_blank" rel="noopener noreferrer" aria-label="Visit our YouTube channel"><span aria-hidden="true">▶</span> YouTube</a>
+    </div>
+  </section>
+`,
+alumni: `
+  <section class="panel"><h3>Alumni Registration</h3><p>We welcome former students to register and stay connected with the school.</p>
+  <form onsubmit="demoSubmit(event)">
+    </div>
+    <button class="submit">Register</button>
+    <p><small>https://student.shantiraman.co.in/alumni-register</small></p>
+  </form></section>
+`
+};
+
+function demoSubmit(event) {
+  event.preventDefault();
+  alert("https://student.shantiraman.co.in/alumni-register");
+}
+
+let slideTimer;
+let flashTimer;
+
+const menuToggle = document.getElementById("menuToggle");
+const tabsNav = document.getElementById("tabs");
+menuToggle.addEventListener("click", () => {
+  const isOpen = tabsNav.classList.toggle("menu-open");
+  menuToggle.setAttribute("aria-expanded", String(isOpen));
+  menuToggle.querySelector(".hamburger").textContent = isOpen ? "✕" : "☰";
+  menuToggle.querySelector("span:last-child").textContent = isOpen ? "Close Menu" : "Menu";
+});
+
+function getPageContent(page) {
+  if (page === "about" || page === "about-goal" || page === "about-message") {
+    const holder = document.createElement("div");
+    holder.innerHTML = pages.about;
+    const goal = holder.querySelector("#about-goal");
+    const message = holder.querySelector("#about-message");
+
+    if (page === "about-goal") return goal ? goal.outerHTML : "<section class=\"panel\"><h2>Our Goal</h2><p>Goal information is not available.</p></section>";
+    if (page === "about-message") return message ? message.outerHTML : "<section class=\"panel\"><h2></h2><p>Message information is not available.</p></section>";
+
+    // About Us shows only its own introduction and former-principals section.
+    goal?.remove();
+    message?.remove();
+    return holder.innerHTML;
+  }
+  return pages[page] || pages.home;
+}
+
+function showPage(page) {
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.classList.toggle("active", tab.dataset.page === page);
+  });
+  if (window.matchMedia("(max-width: 800px)").matches) {
+    tabsNav.classList.remove("menu-open");
+    menuToggle.setAttribute("aria-expanded", "false");
+    menuToggle.querySelector(".hamburger").textContent = "☰";
+    menuToggle.querySelector("span:last-child").textContent = "Menu";
+  }
+
+  document.getElementById("content").innerHTML = getPageContent(page);
+  window.scrollTo({top: 0, behavior: "smooth"});
+
+  clearInterval(slideTimer);
+  clearInterval(flashTimer);
+  clearInterval(sessionFlashTimer);
+  const flashSlides = Array.from(document.querySelectorAll(".home-flash img"));
+  const flashCaption = document.querySelector(".home-flash-caption");
+  if (flashSlides.length > 1 && flashCaption) {
+    let flashIndex = 0;
+    flashCaption.textContent = flashSlides[0].dataset.caption || flashSlides[0].alt || "School photos";
+    flashTimer = setInterval(() => {
+      flashSlides[flashIndex].classList.remove("active");
+      flashIndex = (flashIndex + 1) % flashSlides.length;
+      flashSlides[flashIndex].classList.add("active");
+      flashCaption.textContent = flashSlides[flashIndex].dataset.caption || flashSlides[flashIndex].alt || "School photos";
+    }, 3000);
+  }
+  if (page === "home") {
+    loadWebsiteToppers();
+  }
+  const slides = Array.from(document.querySelectorAll(".hero img"));
+  const caption = document.querySelector(".hero-caption");
+  if (slides.length > 1 && caption) {
+    let current = 0;
+    caption.textContent = slides[0].dataset.caption || slides[0].alt || "Welcome to Our School";
+    slideTimer = setInterval(() => {
+      slides[current].classList.remove("active");
+      current = (current + 1) % slides.length;
+      slides[current].classList.add("active");
+      caption.textContent = slides[current].dataset.caption || slides[current].alt || "Welcome to Our School";
+    }, 3500);
+  }
+}
+
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    if (tab.dataset.page === "alumni") {
+      window.location.href = "https://student.shantiraman.co.in/alumni-register";
+      return;
+    }
+    showPage(tab.dataset.page);
+  });
+});
+
+showPage("home");
+</script>
+</body>
+</html>
+: `
+</section>
+  <section class="leaders-section" id="-message">
     <article class="leader-card">
 <h4> Establishment - </h4><p> The school was started in July 1988 to fulfill the above mentioned objectives. This is a small and new effort to create Indian values ​​and Indian values ​​of life. </p> 
           <h4> Recognition - </h4><p> The institution is recognized by the Secondary Education Council of Uttar Pradesh. </p> 
@@ -695,7 +2060,7 @@ about: `
           <h4> विद्यालय की विशेषताएं - </h4><p> भारतीय संस्कृति पर आधारित सर्वांगीण व्यक्तित्व का विकास। </p>
           <h4> आधुनिकतम शिक्षा व्यवस्था - </h4><p> स्मार्ट क्लास की व्यवस्था। सांस्कृतिक, राष्ट्रीय पर्वों का विधिवत आयोजन एवं कला अभिनय आदि की दृष्टि से छात्राओं का समुचित मार्गदर्शन। छात्रा सांसद के माध्यम से अभिरुचियों का सम्यक विकास।</p>    </article>
   </section>
-<section class="panel" id="about-goal">
+<section class="panel" id="-goal">
     <h2 style="text-align:center;color:#0b3975;">🎯 Our Goal</h2>
     <div class="goal-columns">
       <article class="goal-column vidya-goal">
