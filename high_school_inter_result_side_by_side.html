@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HIGH SCHOOL & INTERMEDIATE YEAR WISE RESULT</title>
+<title>Year-wise High School and Intermediate Examination Results</title>
 <style>
 :root{--blue:#397da9;--red:#a91f25;--muted:#64748b;--line:#e5eaf0}
 *{box-sizing:border-box}
@@ -42,30 +42,32 @@ footer{text-align:center;margin-top:18px;color:#778092;font-size:12px}
 <body>
 <main class="wrap">
 <header class="hero">
-<p>Glorious Achievements of the School's</p>
+<p>Celebrating Our School’s Academic Achievements</p>
 <h1>High School and Intermediate Examination Results</h1>
+<p>Session-wise comparison of examination results</p>
 </header>
 <div class="toolbar">
-<input id="search" class="search" type="search" placeholder="सत्र, मेरिट या छात्रा के नाम से खोजें…" aria-label="परिणाम खोजें">
-<select id="sessionFilter" class="session-filter" aria-label="सत्र चुनें"><option value="">सभी सत्र</option></select>
-<span class="hint" id="recordCount">सर्वर से परिणाम लोड हो रहे हैं…</span>
+<input id="search" class="search" type="search" placeholder="Search by session, merit list or student name…" aria-label="Search results">
+<select id="sessionFilter" class="session-filter" aria-label="Select session"><option value="">All Sessions</option></select>
+<span class="hint" id="recordCount">Loading results from the server…</span>
 </div>
-<div id="loadStatus" class="status">loding....</div>
+<div id="loadStatus" class="status">Loading examination results from the server…</div>
 <div class="results-grid" id="resultsGrid" hidden>
 <section class="panel">
 <h2>High School Results</h2>
 <div class="table-scroll"><table id="high-results">
-<thead><tr><th>S.L.</th><th>Session</th><th>Appeared</th><th>Pass</th><th>Fail</th><th>%</th><th>First</th><th>Second</th><th>Third</th><th>With Honours</th><th>Max Marks</th><th>Student with the highest marks</th><th>Merit List</th></tr></thead>
+<thead><tr><th>Sr. No.</th><th>Session</th><th>Appeared</th><th>Pass</th><th>Fail</th><th>Pass %</th><th>First</th><th>Second</th><th>Third</th><th>With Honours</th><th>Max Marks</th><th>Highest Scoring Student</th><th>Merit List</th></tr></thead>
 <tbody></tbody></table></div>
 </section>
 <section class="panel">
 <h2>Intermediate Results</h2>
 <div class="table-scroll"><table id="inter-results">
-<thead><tr><th>S.L.</th><th>Session</th><th>Appeared</th><th>Pass</th><th>Fail</th><th>%</th><th>First</th><th>Second</th><th>Third</th><th>With Honours</th><th>Max Marks</th><th>Student with the highest marks</th><th>Merit List</th></tr></thead>
+<thead><tr><th>Sr. No.</th><th>Session</th><th>Appeared</th><th>Pass</th><th>Fail</th><th>Pass %</th><th>First</th><th>Second</th><th>Third</th><th>With Honours</th><th>Max Marks</th><th>Highest Scoring Student</th><th>Merit List</th></tr></thead>
 <tbody></tbody></table></div>
 </section>
 </div>
-</p>
+<p class="note">These results are loaded automatically from the annual records saved in the school’s Website Setup. Use the Student Portal to view an individual student’s result.</p>
+<footer>Official Record of the School’s Academic Achievements</footer>
 </main>
 <script>
 const RESULT_API = "https://student.shantiraman.co.in/api/website-toppers";
@@ -98,7 +100,7 @@ function rowHtml(year, data, index) {
   </tr>`;
 }
 function applyFilters() {
-  const query = document.getElementById("search").value.trim().toLocaleLowerCase("hi");
+  const query = document.getElementById("search").value.trim().toLocaleLowerCase("en");
   const selectedSession = document.getElementById("sessionFilter").value;
   const highRows = [];
   const interRows = [];
@@ -115,37 +117,37 @@ function applyFilters() {
     }
   }
   const filterRows = rows => rows.filter(row => {
-    const searchable = `${row.year} ${Object.values(row.data).join(" ")}`.toLocaleLowerCase("hi");
+    const searchable = `${row.year} ${Object.values(row.data).join(" ")}`.toLocaleLowerCase("en");
     return !query || searchable.includes(query);
   });
   const h = filterRows(highRows), i = filterRows(interRows);
   document.querySelector("#high-results tbody").innerHTML =
     h.length ? h.map((r,n) => rowHtml(r.year,r.data,n)).join("") :
-    `<tr><td colspan="13">कोई HIGH SCHOOL रिकॉर्ड नहीं मिला।</td></tr>`;
+    `<tr><td colspan="13">No High School records found.</td></tr>`;
   document.querySelector("#inter-results tbody").innerHTML =
     i.length ? i.map((r,n) => rowHtml(r.year,r.data,n)).join("") :
-    `<tr><td colspan="13">कोई INTERMEDIATE रिकॉर्ड नहीं मिला।</td></tr>`;
+    `<tr><td colspan="13">No Intermediate records found.</td></tr>`;
   document.getElementById("recordCount").textContent =
-    `HIGH SCHOOL: ${h.length} | INTERMEDIATE: ${i.length} | कुल: ${h.length+i.length}`;
+    `HIGH SCHOOL: ${h.length} | INTERMEDIATE: ${i.length} | Total: ${h.length+i.length}`;
 }
 async function loadResultData() {
   const status = document.getElementById("loadStatus");
   try {
     const response = await fetch(RESULT_API, {method:"GET", cache:"no-store"});
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload.message || "सर्वर से डेटा प्राप्त नहीं हुआ।");
+    if (!response.ok) throw new Error(payload.message || "The server did not return the data.");
     allResultYears = Array.isArray(payload.years) ? payload.years : [];
     const years = allResultYears.map(x => String(x.session_year || "")).filter(Boolean);
     const select = document.getElementById("sessionFilter");
-    select.innerHTML = `<option value="">सभी सत्र</option>` +
+    select.innerHTML = `<option value="">All Sessions</option>` +
       years.map(y => `<option value="${esc(y)}">${esc(y.replace("-", "–"))}</option>`).join("");
     status.hidden = true;
     document.getElementById("resultsGrid").hidden = false;
     applyFilters();
   } catch (err) {
     status.classList.add("error");
-    status.textContent = `परीक्षाफल सर्वर से प्राप्त नहीं हो सका। ${err.message}`;
-    document.getElementById("recordCount").textContent = "डेटा उपलब्ध नहीं";
+    status.textContent = `Could not load examination results from the server. ${err.message}`;
+    document.getElementById("recordCount").textContent = "Data unavailable";
   }
 }
 document.getElementById("search").addEventListener("input", applyFilters);
