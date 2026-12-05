@@ -1347,8 +1347,8 @@ async function loadERPWebsiteGallery(){
     if(!response.ok) throw new Error(data.message || "Gallery load failed");
     const photos=(Array.isArray(data.photos)?data.photos:[]).filter(p=>String(p.photo_url||"").startsWith("https://"));
     const albums=[...SCHOOL_GALLERY_ALBUMS];
-    photos.forEach(p=>{const name=String(p.album||"Other");if(!albums.includes(name)) albums.push(name);});
-    const byAlbum={}; albums.forEach(a=>byAlbum[a]=photos.filter(p=>(p.album||"Other")===a));
+    photos.forEach(p=>{const name=String(p.album||"News/Media");if(!albums.includes(name)) albums.push(name);});
+    const byAlbum={}; albums.forEach(a=>byAlbum[a]=photos.filter(p=>(p.album||"News/Media")===a));
     box.innerHTML=albums.map((album,index)=>{
       const items=byAlbum[album];
       const first=items[0];
