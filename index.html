@@ -62,7 +62,7 @@ main{padding:22px;min-height:320px;min-width:0}
 .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px}
 .gallery a{display:block;text-decoration:none;border-radius:12px;overflow:hidden}
 .gallery a:focus-visible{outline:3px solid #0b3975;outline-offset:3px}
-.gallery img{display:block;width:100%;height:220px;object-fit:cover;border-radius:12px;border:1px solid #eee}
+.gallery img{display:block;width:100%;height:220px;object-fit:cover;border-radius:12px;border:1px solid #eee}.gallery-caption{display:block;padding:7px 9px;color:#173d69;font-size:13px;font-weight:700}
 .social-buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .social-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 15px;border-radius:8px;color:#fff;text-decoration:none;font-weight:bold;transition:transform .2s,opacity .2s}
 .social-btn:hover{transform:translateY(-2px);opacity:.92}
@@ -1223,13 +1223,8 @@ Faculties: `
    </section>
 `, 
 gallery: `
-  <section class="panel"><h3>School Photo Gallery</h3><p>Click any photo to explore the complete school photo and video gallery.</p>
-    <div class="gallery">
-      <a href="https://drive.google.com/drive/folders/1W8Rb2n_HDu9NUQifH3kloEm6rWwcb8lI" target="_blank" rel="noopener noreferrer" aria-label="Open school event gallery"><img src="${photo("gallery-1.jpg")}" alt="School event"></a>
-      <a href="https://drive.google.com/drive/folders/1J0sLu21oqrk1l6cWjFpOZNKUn-S5weTI" target="_blank" rel="noopener noreferrer" aria-label="Open school function gallery"><img src="${photo("gallery-2.jpg")}" alt="School function"></a>
-      <a href="https://drive.google.com/drive/folders/1W5pOxsohhlOkfTB2Cg1gL6b_v2CEE9_J" target="_blank" rel="noopener noreferrer" aria-label="Open school activity gallery"><img src="${photo("gallery-3.jpg")}" alt="School activity"></a>
-      <a href="https://drive.google.com/drive/folders/1p58NxlLWONhJB9f0LD_tY1KlJncwo-sw" target="_blank" rel="noopener noreferrer" aria-label="Open school campus gallery"><img src="${photo("gallery-4.jpg")}" alt="School campus"></a>
-    </div>
+  <section class="panel"><div class="page-heading-row"><div><h3>School Photo Gallery</h3><p>विद्यालय की गतिविधियों और कार्यक्रमों की स्वीकृत तस्वीरें।</p></div></div>
+    <div class="gallery" id="erpSchoolGallery"><p class="muted">Gallery की तस्वीरें लोड हो रही हैं…</p></div>
   </section>
 `,
 results: `
@@ -1292,6 +1287,29 @@ menuToggle.addEventListener("click", () => {
   menuToggle.querySelector("span:last-child").textContent = isOpen ? "Close Menu" : "Menu";
 });
 
+const WEBSITE_GALLERY_API = "https://student.shantiraman.co.in/api/website-gallery";
+function galleryText(value){return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+async function loadERPWebsiteGallery(){
+  const box=document.getElementById("erpSchoolGallery");
+  if(!box) return;
+  try{
+    const response=await fetch(WEBSITE_GALLERY_API,{method:"GET",cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.message || "Gallery load failed");
+    const photos=Array.isArray(data.photos)?data.photos:[];
+    if(!photos.length){box.innerHTML='<p class="muted">अभी कोई स्वीकृत फोटो उपलब्ध नहीं है।</p>';return;}
+    box.innerHTML=photos.map(p=>{
+      const url=String(p.photo_url||"");
+      if(!url.startsWith("https://")) return "";
+      const caption=galleryText(p.caption || p.album || "School Photo");
+      return `<a href="${galleryText(url)}" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="${galleryText(url)}" alt="${caption}"><span class="gallery-caption">${caption}</span></a>`;
+    }).join("") || '<p class="muted">अभी कोई स्वीकृत फोटो उपलब्ध नहीं है।</p>';
+  }catch(error){
+    box.innerHTML='<p class="muted">ERP Gallery से तस्वीरें अभी नहीं मिल सकीं। कृपया कुछ देर बाद पुनः प्रयास करें।</p>';
+    console.error("ERP website gallery:",error);
+  }
+}
+
 function getPageContent(page) {
   if (page === "about" || page === "about-goal" || page === "about-message") {
     const holder = document.createElement("div");
@@ -1351,6 +1369,9 @@ function showPage(page) {
   }
   if (page === "home") {
     loadWebsiteToppers();
+  }
+  if (page === "gallery") {
+    loadERPWebsiteGallery();
   }
   const slides = Array.from(document.querySelectorAll(".hero img"));
   const caption = document.querySelector(".hero-caption");
