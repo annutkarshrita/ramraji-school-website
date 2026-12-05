@@ -1352,8 +1352,8 @@ async function loadERPWebsiteGallery(){
     box.innerHTML=albums.map((album,index)=>{
       const items=byAlbum[album];
       const first=items[0];
-      const image=first?`<img class="gallery-category-image" data-album-index="${index}" src="${galleryText(first.photo_url)}" alt="${galleryText(album)}" loading="lazy">`:'<span class="gallery-category-empty">अभी फोटो उपलब्ध नहीं</span>';
-      return `<button class="gallery-category-card" type="button" data-album-index="${index}">${image}<span class="gallery-category-info"><span class="gallery-category-title">${galleryText(album)}</span><span class="gallery-category-count">${items.length} स्वीकृत फोटो · सभी देखने के लिए क्लिक करें</span></span></button>`;
+      const image=first?`<img class="gallery-category-image" data-album-index="${index}" src="${galleryText(first.photo_url)}" alt="${galleryText(album)}" loading="lazy">`:'<span class="gallery-category-empty">Not Available </span>';
+      return `<button class="gallery-category-card" type="button" data-album-index="${index}">${image}<span class="gallery-category-info"><span class="gallery-category-title">${galleryText(album)}</span><span class="gallery-category-count">${items.length}</span></span></button>`;
     }).join("");
     box.querySelectorAll(".gallery-category-card").forEach((card,index)=>card.addEventListener("click",()=>openSchoolGallery(albums[index],byAlbum[albums[index]])));
     if(galleryFlashTimer) clearInterval(galleryFlashTimer);
@@ -1365,7 +1365,7 @@ async function loadERPWebsiteGallery(){
       });
     },3000);
   }catch(error){
-    box.innerHTML='<p class="muted">ERP Gallery से तस्वीरें अभी नहीं मिल सकीं। कृपया कुछ देर बाद पुनः प्रयास करें।</p>';
+    box.innerHTML='<p class="muted">Not Load Try again latter</p>';
     console.error("ERP website gallery:",error);
   }
 }
