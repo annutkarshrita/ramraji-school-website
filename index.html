@@ -422,9 +422,69 @@ footer a{color:white;text-decoration:none}
 @media(max-width:700px){.goal-columns{grid-template-columns:minmax(0,1fr)}.goal-column{padding:15px}}
 @media(max-width:500px){.goal-language-columns{grid-template-columns:minmax(0,1fr)}.goal-language-card{padding:12px}}
 
+
+/* Online Admission 2027-28 opening popup */
+.admission-popup-backdrop{
+  position:fixed; inset:0; z-index:99999; display:none;
+  align-items:center; justify-content:center; padding:18px;
+  background:rgba(4,20,43,.72);
+}
+.admission-popup-backdrop.show{display:flex; animation:admissionFadeIn .35s ease}
+.admission-popup{
+  position:relative; width:min(560px,100%); padding:30px 24px 26px;
+  border:4px solid #ffbf36; border-radius:18px; text-align:center;
+  color:#12345a; background:linear-gradient(145deg,#fffdf5,#eaf5ff);
+  box-shadow:0 18px 55px rgba(0,0,0,.4);
+  animation:admissionPop .45s ease, admissionGlow 1.8s ease-in-out infinite alternate;
+}
+.admission-popup .admission-close{
+  position:absolute; top:8px; right:10px; width:34px; height:34px;
+  border:0; border-radius:50%; background:#0b3975; color:#fff;
+  font-size:24px; line-height:1; cursor:pointer;
+}
+.admission-popup .admission-label{
+  display:inline-block; padding:7px 16px; border-radius:30px;
+  color:#fff; background:#e65300; font-size:14px; font-weight:800;
+  letter-spacing:1px; animation:admissionBlink 1s steps(2,start) infinite;
+}
+.admission-popup h2{margin:17px 0 8px;color:#0b3975;font-size:clamp(25px,5vw,36px);line-height:1.2}
+.admission-popup .admission-session{margin:8px 0 20px;color:#c51e1e;font-size:clamp(21px,4vw,29px);font-weight:800}
+.admission-popup .admission-message{margin:0 0 22px;font-size:17px;line-height:1.5}
+.admission-popup .admission-apply{
+  display:inline-block;padding:13px 26px;border-radius:9px;
+  color:#fff;background:#087b3e;text-decoration:none;font-size:18px;font-weight:800;
+  box-shadow:0 4px 0 #04572b;transition:transform .2s,background .2s;
+}
+.admission-popup .admission-apply:hover{background:#056331;transform:translateY(-2px)}
+@keyframes admissionFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes admissionPop{from{transform:scale(.82);opacity:.5}to{transform:scale(1);opacity:1}}
+@keyframes admissionGlow{from{box-shadow:0 18px 45px rgba(0,0,0,.35),0 0 8px #ffbf36}to{box-shadow:0 18px 55px rgba(0,0,0,.4),0 0 24px #ffbf36}}
+@keyframes admissionBlink{50%{opacity:.45}}
+@media(max-width:520px){
+  .admission-popup{padding:28px 17px 23px}
+  .admission-popup .admission-message{font-size:15px}
+  .admission-popup .admission-apply{font-size:16px;padding:12px 21px}
+}
+@media(prefers-reduced-motion:reduce){
+  .admission-popup,.admission-popup .admission-label,.admission-popup-backdrop{animation:none}
+}
+
 </style>
 </head>
 <body>
+
+<!-- Online Admission Open Popup: Session 2027-28 -->
+<div class="admission-popup-backdrop" id="admissionPopup" role="dialog" aria-modal="true" aria-labelledby="admissionPopupTitle">
+  <div class="admission-popup">
+    <button class="admission-close" id="admissionPopupClose" type="button" aria-label="Close popup">&times;</button>
+    <span class="admission-label">✦ ADMISSION OPEN ✦</span>
+    <h2 id="admissionPopupTitle">Online Admission Open</h2>
+    <p class="admission-session">Session 2027-28</p>
+    <p class="admission-message">Admissions are now open. Apply online today!</p>
+    <a class="admission-apply" href="https://student.shantiraman.co.in/online-admission" target="_blank" rel="noopener noreferrer">📝 Apply Online</a>
+  </div>
+</div>
+
 
 <div class="topbar">
   <span class="topbar-school">✦ Vidya Bharati School ✦</span>
@@ -1495,5 +1555,38 @@ document.querySelectorAll(".tab").forEach(tab => {
 
 showPage("home");
 </script>
+
+<script>
+(function(){
+  const popup = document.getElementById("admissionPopup");
+  const closeButton = document.getElementById("admissionPopupClose");
+  if (!popup || !closeButton) return;
+
+  function openAdmissionPopup(){
+    popup.classList.add("show");
+    closeButton.focus();
+  }
+  function closeAdmissionPopup(){
+    popup.classList.remove("show");
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", openAdmissionPopup, {once:true});
+  } else {
+    openAdmissionPopup();
+  }
+
+  closeButton.addEventListener("click", closeAdmissionPopup);
+  popup.addEventListener("click", function(event){
+    if (event.target === popup) closeAdmissionPopup();
+  });
+  document.addEventListener("keydown", function(event){
+    if (event.key === "Escape" && popup.classList.contains("show")) {
+      closeAdmissionPopup();
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
