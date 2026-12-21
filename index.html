@@ -771,14 +771,8 @@ home: `
   </article>
   <article class="home-photo-panel">
     <h3 style="text-align:center;">School Photo Flash</h3>
-    <div class="home-flash" aria-label="Rotating school photographs">
-      <img class="active" data-caption="Opening New Office" src="${photo("Opning New Office.jpg")}" alt="Opening New Office">
-      <img data-caption="Parents Teacher Meeting" src="${photo("Parents Teacher Meeting.jpg")}" alt="Parents Teacher Meeting">
-      <img data-caption="Our Students, Our Pride" src="${photo("Our Pride.jpg")}" alt="Our students">
-      <img data-caption="Maa ki Jhanki On this Navratri" src="${photo("Maa ki Jhanki On thik Navratri.jpg")}" alt="Maa ki Jhanki">
-      <img data-caption="We were honoured by the presence of Regional Girls’ Education Head, Mrs. Nidhi Dwivedi" src="${photo("Nidhi_dwivedi.jpg")}" alt="School guest">
-      <img data-caption="Our Chemistry Lab" src="${photo("Our Chemistry Lab.jpg")}" alt="Our Chemistry Lab">
-      <img data-caption="Our Assembly Hall" src="${photo("Our Assembly Hall.jpg")}" alt="Our Assembly Hall">
+    <div class="home-flash" aria-label="Rotating school photographs" id="schoolPhotoFlash">
+      <div class="home-flash-loading" style="position:absolute;inset:0;display:grid;place-items:center;color:#555">Loading approved school photos...</div>
       <div class="home-flash-caption">School Campus</div>
     </div>
   </article>
@@ -1466,6 +1460,22 @@ async function loadERPWebsiteGallery(){
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape") closeSchoolGallery();});
 
+const SCHOOL_PHOTO_FLASH_API = "https://login.shantiraman.co.in/api/website-school-photo-flash";
+async function loadSchoolPhotoFlash(){
+  const box=document.getElementById("schoolPhotoFlash"); if(!box) return;
+  const caption=box.querySelector(".home-flash-caption");
+  try{
+    const response=await fetch(SCHOOL_PHOTO_FLASH_API,{method:"GET",cache:"no-store"}); const data=await response.json();
+    if(!response.ok) throw new Error(data.message||"School Photo Flash load failed");
+    const photos=(Array.isArray(data.photos)?data.photos:[]).filter(p=>String(p.photo_url||"").startsWith("https://"));
+    box.querySelectorAll("img").forEach(img=>img.remove()); const loading=box.querySelector(".home-flash-loading"); if(loading) loading.remove();
+    if(!photos.length){if(caption) caption.textContent="अभी कोई Approved फोटो उपलब्ध नहीं है";return;}
+    photos.forEach((p,i)=>{const img=document.createElement("img");img.src=p.photo_url;img.alt=p.caption||"School Photo";img.dataset.caption=p.caption||"School Campus";if(i===0)img.classList.add("active");box.insertBefore(img,caption);});
+    if(caption)caption.textContent=photos[0].caption||"School Campus"; if(flashTimer)clearInterval(flashTimer); let index=0;
+    if(photos.length>1)flashTimer=setInterval(()=>{const slides=box.querySelectorAll("img");if(!slides.length)return;slides[index].classList.remove("active");index=(index+1)%slides.length;slides[index].classList.add("active");if(caption)caption.textContent=slides[index].dataset.caption||"School Campus";},3000);
+  }catch(error){const loading=box.querySelector(".home-flash-loading");if(loading)loading.textContent="School photos अभी load नहीं हो सकीं।";console.error("School Photo Flash:",error);}
+}
+
 function getPageContent(page) {
   if (page === "about" || page === "about-goal" || page === "about-message") {
     const holder = document.createElement("div");
@@ -1511,20 +1521,9 @@ function showPage(page) {
   clearInterval(slideTimer);
   clearInterval(flashTimer);
   clearInterval(sessionFlashTimer);
-  const flashSlides = Array.from(document.querySelectorAll(".home-flash img"));
-  const flashCaption = document.querySelector(".home-flash-caption");
-  if (flashSlides.length > 1 && flashCaption) {
-    let flashIndex = 0;
-    flashCaption.textContent = flashSlides[0].dataset.caption || flashSlides[0].alt || "School photos";
-    flashTimer = setInterval(() => {
-      flashSlides[flashIndex].classList.remove("active");
-      flashIndex = (flashIndex + 1) % flashSlides.length;
-      flashSlides[flashIndex].classList.add("active");
-      flashCaption.textContent = flashSlides[flashIndex].dataset.caption || flashSlides[flashIndex].alt || "School photos";
-    }, 3000);
-  }
   if (page === "home") {
     loadWebsiteToppers();
+    loadSchoolPhotoFlash();
   }
   if (page === "gallery") {
     loadERPWebsiteGallery();
