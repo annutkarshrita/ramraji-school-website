@@ -21,8 +21,8 @@ img{max-width:100%}
 .login-options.open{display:flex}
 .login-options a{display:block;padding:10px 12px;border-radius:6px;color:#0b3975;text-decoration:none;font-weight:bold}
 .login-options a:hover,.login-options a:focus-visible{background:#eef5ff;outline:none}
-.school-header{background:linear-gradient(110deg,#fffaf0,#fff0dc);padding:24px 3%;display:grid;grid-template-columns:120px minmax(0,1fr) 230px 160px;align-items:center;gap:18px;text-align:center}
-.school-logo{display:block;width:125px;height:125px;max-width:100%;object-fit:contain;border:3px solid #efa21a;border-radius:50%;padding:7px;background:white;margin:auto}
+.school-header{background:linear-gradient(110deg,#fffaf0,#fff0dc);padding:12px 3%;display:grid;grid-template-columns:minmax(100px,1fr) minmax(180px,1.2fr) minmax(100px,1fr);align-items:center;gap:18px;text-align:center}
+.school-logo{display:block;width:125px;height:125px;max-width:100%;object-fit:contain;border:3px solid #efa21a;border-radius:50%;padding:7px;background:white;margin:auto}.side-school-logo{width:145px;height:145px;border-radius:12px}.header-founder .founder-photo{width:190px;height:210px;object-fit:contain;object-position:center;background:#fff}
 .school-name{font-size:clamp(23px,2.7vw,42px);line-height:1.18;color:#c51e1e;margin:0 0 8px;overflow-wrap:anywhere}
 .school-address{font-size:clamp(17px,1.9vw,29px);line-height:1.25;margin:0;color:#073b78}
 .school-header p{line-height:1.5;margin:12px 0 0}
@@ -141,11 +141,11 @@ footer a{color:white;text-decoration:none}
 
 @media(max-width:1200px){
  .tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
- .school-header{grid-template-columns:95px minmax(0,1fr) 190px 130px;gap:12px}
+ .school-header{grid-template-columns:minmax(80px,1fr) minmax(140px,1.2fr) minmax(80px,1fr);gap:10px}.side-school-logo{width:110px;height:110px}
  .school-logo{width:105px;height:105px}
 }
 @media(max-width:800px){
- .school-header{grid-template-columns:1fr;gap:12px;padding:20px 16px}.founder-box{max-width:230px;margin:0 auto}.founder-photo{height:245px}
+ .school-header{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:6px;padding:10px 8px}.founder-box{max-width:none;margin:0 auto}.header-founder .founder-photo{width:100%;max-width:130px;height:145px}.side-school-logo{width:100%;max-width:105px;height:105px}
  .school-logo{width:100px;height:100px}
  .motto br{display:none}
  .nav-wrap{padding:6px 12px 10px}
@@ -164,7 +164,7 @@ footer a{color:white;text-decoration:none}
 @media(max-width:520px){
  .topbar{display:flex;justify-content:center;text-align:center;padding:10px 12px;gap:8px 14px;font-size:13px;flex-wrap:wrap}
  .topbar-school,.topbar-motto{justify-self:auto}
- .school-header{padding:18px 12px}
+ .school-header{padding:8px 5px;gap:4px}.header-founder .founder-photo{max-width:112px;height:125px}.side-school-logo{max-width:82px;height:82px}.header-founder .founder-name{font-size:11px;line-height:1.2}
  .school-name{font-size:clamp(22px,6.2vw,31px)}
  .school-address{font-size:clamp(17px,4.7vw,23px)}
  .school-header p{font-size:14px}
@@ -400,9 +400,12 @@ footer a{color:white;text-decoration:none}
     min-height: unset;
     height: auto;
   }
+  .home-photo-panel {
+    order: -1;
+  }
   .home-photo-panel .home-flash {
     flex: none;
-    height: 340px;
+    height: 260px;
     min-height: 0;
   }
 }
@@ -522,25 +525,19 @@ footer a{color:white;text-decoration:none}
 </nav>
 </div>
 
-<header class="school-header">
-  <div>
-    <img class="school-logo" src="assets/photos/school-logo.png" alt="School Logo">
+<header class="school-header school-header-three">
+  <div class="header-logo-slot">
+    <img class="school-logo side-school-logo" src="assets/photos/vidya-bharati-logo.png" alt="Vidya Bharati Logo">
   </div>
-  <div>
-    <div class="school-photo-frame">
-      <img class="school-photo active" src="assets/photos/School-Photo-1.jpg" alt="School photo">
-      <div class="school-photo-overlay">
-        <h1 class="school-name school-photo-title">Ramraji Saraswati Balika Vidya Mandir Inter College</h1>
-        <p class="school-photo-location">Shahganj, Sultanpur</p>
-      </div>
-    </div>
-   </div>
-  <div class="founder-box">
-    <img class="founder-photo" src="assets/photos/ramraji.jpg" alt="School Founder">
-    <p class="founder-name">School Founder</p>
+  <div class="founder-box header-founder">
+    <img class="founder-photo" src="assets/photos/ramraji.jpg" alt="Pujaniya Mata Ramraji Devi">
+    <p class="founder-name">पूजनीय माता रामराजी देवी</p>
   </div>
-  <div class="motto">“A strong step towards<br> values, education and<br> nation building”</div>
+  <div class="header-logo-slot">
+    <img class="school-logo side-school-logo" src="assets/photos/school-logo.png" alt="Ramraji School Logo">
+  </div>
 </header>
+
 
 <main id="content"></main>
 
